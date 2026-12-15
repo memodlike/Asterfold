@@ -295,7 +295,10 @@ test("a restrained highlight follows the pointer on glass boards and stays off w
     await hover(0.25, 0.3);
     const first = await glare();
     expect(first.opacity, "highlight appears under the pointer").toBeGreaterThan(0);
-    const glareSize = await page.locator(".board__glare").first().evaluate((layer) => layer.getBoundingClientRect().width * devicePixelRatio);
+    // The CSS size, not the on-screen one: where the runner reports no hover-capable pointer the light
+    // is display: none (0×0) and would match Chrome's empty 0×0 layers.
+    const glareSize = await page.locator(".board__glare").first().evaluate((layer) => Number.parseFloat(getComputedStyle(layer).width) * devicePixelRatio);
+    expect(glareSize, "the highlight has its CSS size").toBeGreaterThan(100);
     expect(layers.length, "the layer tree was reported").toBeGreaterThan(0);
     expect(layers.filter((layer) => layer.drawsContent && Math.abs(layer.width - glareSize) < 1 && Math.abs(layer.height - glareSize) < 1), "no compositor layer for the highlight").toEqual([]);
     await cdp.send("LayerTree.disable");
