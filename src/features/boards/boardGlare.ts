@@ -5,7 +5,8 @@ import { useCallback } from "react";
  * animation frame in flight, and the only per-frame write is the transform of the hovered
  * board's own `.board__glare` layer — no React render, no custom properties, and never the
  * board's transform, which belongs to the drag-and-drop wrapper. Opacity is driven by the
- * `is-lit` class (CSS), so the layer fades in and out only on enter/leave.
+ * `is-lit` class (CSS) and switches without a transition: an opacity transition or a 3D transform
+ * would give the light its own GPU layer, so it paints with the board like any hover state.
  * Off for touch/pen, while a button is held (dragging), in the Lightweight tier and with
  * reduced motion; CSS repeats those gates for the cases JavaScript does not see. Scrolling or
  * resizing under a still pointer puts the light out; the next pointer move relights it.
@@ -37,7 +38,10 @@ export function useBoardGlare(): (track: HTMLElement | null) => (() => void) | u
     const paint = (): void => {
       frame = 0;
       if (!layer || !rect) return;
-      layer.style.transform = `translate3d(${String(Math.round(x - rect.left))}px, ${String(Math.round(y - rect.top))}px, 0)`;
+      // A 2D translate on purpose: translate3d (like will-change: transform) gives the light its own
+      // GPU layer, and that layer moving over the glass makes Chrome redraw rectangles of it every
+      // frame, which left a lighter rectangular trail behind the pointer on some Windows GPUs.
+      layer.style.transform = `translate(${String(Math.round(x - rect.left))}px, ${String(Math.round(y - rect.top))}px)`;
     };
     const allowed = (event: PointerEvent): boolean =>
       event.pointerType === "mouse"

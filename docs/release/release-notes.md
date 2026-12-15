@@ -1,3 +1,9 @@
+# Asterfold 3.9.3
+
+## Pointer highlight fix
+
+- **No more light rectangles behind the pointer**: in Chrome on Windows, moving the pointer over the boards could leave a lighter rectangle with hard edges along its path, sometimes across a whole column of boards. The soft highlight under the pointer had its own GPU layer, and moving that layer over the glass made Chrome redraw small rectangles that came out lighter than the rest of the board. The highlight is now painted with the board itself, like the hover state of a bookmark, and appears at once instead of fading in.
+
 # Asterfold 3.9.2
 
 ## A better first minute, a store page in your language and a polite rating invitation

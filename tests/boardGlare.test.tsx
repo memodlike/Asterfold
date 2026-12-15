@@ -47,7 +47,8 @@ describe("board pointer highlight", () => {
     expect(frames).toHaveLength(1);
     expect(board).toHaveClass("is-lit");
     flush();
-    expect(layer.style.transform).toMatch(/^translate3d\(60px, 70px, 0(?:px)?\)$/u);
+    // 2D only: a 3D translate gives the light its own GPU layer (see boardGlare.ts).
+    expect(layer.style.transform).toBe("translate(60px, 70px)");
     expect(board.style.transform).toBe("");
 
     const other = view.container.querySelector<HTMLElement>('[data-board-id="b"]')!;
