@@ -40,6 +40,17 @@ describe("Board rendering & pointer highlight invariants", () => {
     expect(glareLitBody).toContain("opacity: 1");
   });
 
+  it("keeps the moving highlight out of its own compositor layer (no 3D transform, no opacity transition)", () => {
+    // Either one promotes .board__glare to a GPU layer: moving it over the glass then left a lighter
+    // rectangular trail behind the pointer on Windows, and in Smooth glass it split the whole board
+    // grid into extra layers on every enter and leave.
+    const glareRule = /\.board__glare\s*\{([^}]+)\}/.exec(globalCss);
+    expect(glareRule).not.toBeNull();
+    expect(glareRule![1]).not.toMatch(/transition|will-change|translate3d|translateZ/u);
+    const glareSource = readFileSync(resolve("src/features/boards/boardGlare.ts"), "utf-8").replace(/\/\/.*$|\/\*[\s\S]*?\*\//gmu, "");
+    expect(glareSource).not.toMatch(/translate3d|translateZ|willChange|will-change/u);
+  });
+
   it("contains negative z-index glass layers with an integer z-index without creating a backdrop root (DEFECT-04)", () => {
     const boardRuleMatch = /\.board\s*\{([^}]+)\}/.exec(globalCss);
     expect(boardRuleMatch).not.toBeNull();

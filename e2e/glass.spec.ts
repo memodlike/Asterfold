@@ -286,9 +286,19 @@ test("a restrained highlight follows the pointer on glass boards and stays off w
     await seedTheme(page, { mode: "light", performanceMode: "quality", surfaceOpacity: 0.6, blur: 16, backgroundMode: "wallpaper", wallpaperId: "builtin-aurora" });
     await page.mouse.move(2, 2);
     expect((await glare()).opacity, "no highlight without a pointer").toBe(0);
+    // The compositor's own view: while lit, the light must not get a GPU layer of its own. A moving
+    // layer over the glass left a lighter rectangular trail behind the pointer on Windows.
+    const cdp = await context.newCDPSession(page);
+    let layers: { width: number; height: number; drawsContent: boolean }[] = [];
+    cdp.on("LayerTree.layerTreeDidChange", (event: { layers?: typeof layers }) => { if (event.layers) layers = event.layers; });
+    await cdp.send("LayerTree.enable");
     await hover(0.25, 0.3);
     const first = await glare();
     expect(first.opacity, "highlight appears under the pointer").toBeGreaterThan(0);
+    const glareSize = await page.locator(".board__glare").first().evaluate((layer) => layer.getBoundingClientRect().width * devicePixelRatio);
+    expect(layers.length, "the layer tree was reported").toBeGreaterThan(0);
+    expect(layers.filter((layer) => layer.drawsContent && Math.abs(layer.width - glareSize) < 1 && Math.abs(layer.height - glareSize) < 1), "no compositor layer for the highlight").toEqual([]);
+    await cdp.send("LayerTree.disable");
     await hover(0.75, 0.7);
     const second = await glare();
     expect(second.transform, "highlight follows the pointer").not.toBe(first.transform);
