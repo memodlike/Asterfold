@@ -1,3 +1,9 @@
+# Asterfold 3.9.4
+
+## Pointer trail removed for good
+
+- **No light rectangles on the boards**: 3.9.3 did not fix it. In Chrome on Windows the boards still showed lighter rectangles with hard edges where the pointer had passed. The soft light that followed the pointer was redrawn on every pointer move, and on some graphics cards each redraw was added on top of the last instead of replacing it, so the light built up along the pointer's path. The moving light is removed: nothing on the boards is redrawn while the pointer moves inside them (measured in Chromium: 0 repaints, against 27 in 3.9.3 for the same movement). The board border and the hovered bookmark still respond to the pointer, and board transparency is unchanged.
+
 # Asterfold 3.9.3
 
 ## Pointer highlight fix

@@ -12,7 +12,7 @@ describe("Board rendering & pointer highlight invariants", () => {
     expect(boardRuleMatch).not.toBeNull();
     const boardBody = boardRuleMatch![1]!;
 
-    // Must have overflow: hidden so glare and inner layers clip to border-radius
+    // Must have overflow: hidden so inner layers clip to border-radius
     expect(boardBody).toContain("overflow: hidden");
 
     // Must NOT have contain: paint or layout style paint (which forces rectangular border-box clipping in Blink)
@@ -31,24 +31,12 @@ describe("Board rendering & pointer highlight invariants", () => {
     expect(boardBody).not.toContain("contain-intrinsic-size");
   });
 
-  it("does not promote .board__glare to a separate hardware layer with will-change to avoid backdrop-filter tile damage conflicts", () => {
-    const glareLitMatch = /\.board\.is-lit\s+\.board__glare\s*\{([^}]+)\}/.exec(globalCss);
-    expect(glareLitMatch).not.toBeNull();
-    const glareLitBody = glareLitMatch![1]!;
-
-    expect(glareLitBody).not.toContain("will-change: transform");
-    expect(glareLitBody).toContain("opacity: 1");
-  });
-
-  it("keeps the moving highlight out of its own compositor layer (no 3D transform, no opacity transition)", () => {
-    // Either one promotes .board__glare to a GPU layer: moving it over the glass then left a lighter
-    // rectangular trail behind the pointer on Windows, and in Smooth glass it split the whole board
-    // grid into extra layers on every enter and leave.
-    const glareRule = /\.board__glare\s*\{([^}]+)\}/.exec(globalCss);
-    expect(glareRule).not.toBeNull();
-    expect(glareRule![1]).not.toMatch(/transition|will-change|translate3d|translateZ/u);
-    const glareSource = readFileSync(resolve("src/features/boards/boardGlare.ts"), "utf-8").replace(/\/\/.*$|\/\*[\s\S]*?\*\//gmu, "");
-    expect(glareSource).not.toMatch(/translate3d|translateZ|willChange|will-change/u);
+  it("has no pointer-following highlight that repaints the glass on every pointer move", () => {
+    // A moving light over the boards, composited or painted, left a lighter rectangular trail along
+    // the pointer's path in Chrome on Windows. The boards must change only on enter and leave.
+    expect(globalCss).not.toMatch(/board__glare|is-lit/u);
+    const sources = ["src/features/boards/BoardColumn.tsx", "src/features/boards/BoardCanvas.tsx"].map((path) => readFileSync(resolve(path), "utf-8")).join("\n");
+    expect(sources).not.toMatch(/board__glare|useBoardGlare|pointermove/u);
   });
 
   it("contains negative z-index glass layers with an integer z-index without creating a backdrop root (DEFECT-04)", () => {

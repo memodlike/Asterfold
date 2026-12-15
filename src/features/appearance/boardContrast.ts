@@ -51,13 +51,13 @@ export const BUILTIN_WALLPAPER_EXTREMES: Readonly<Record<string, readonly [strin
 };
 
 /** Largest background share (0…BOARD_CLEAR_MAX, 0.01 steps) that keeps board text readable. */
-export function boardClearMax(surface: Rgb, text: Rgb, backgrounds: readonly Rgb[], glare = 0): number {
+export function boardClearMax(surface: Rgb, text: Rgb, backgrounds: readonly Rgb[], light = 0): number {
   let best = BOARD_CLEAR_MAX;
   for (const background of backgrounds) {
     let clear = best;
     while (clear > 0) {
       const board = mix(surface, background, clear);
-      const lit = mix(board, [255, 255, 255], glare);
+      const lit = mix(board, [255, 255, 255], light);
       if (contrast(board, text) >= PRIMARY_TARGET && contrast(lit, text) >= LIT_TARGET) break;
       clear = Math.round((clear - 0.01) * 100) / 100;
     }

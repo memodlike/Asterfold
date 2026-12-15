@@ -178,7 +178,7 @@ Contribution guidance is available in [docs/development/CONTRIBUTING.md](docs/de
 
 ## Release artifacts
 
-Asterfold 3.9.3 produces a reproducible, cryptographically verifiable release containing:
+Asterfold 3.9.4 produces a reproducible, cryptographically verifiable release containing:
 
 - `Asterfold-Chrome.zip` (runtime Chrome Web Store bundle)
 - `chrome-unpacked.zip` (unpacked developer distribution)
@@ -190,6 +190,8 @@ Asterfold 3.9.3 produces a reproducible, cryptographically verifiable release co
 The release pipeline verifies Manifest V3 structure, permission policy, CSP, forbidden files, remote-code patterns, Store asset dimensions, Windows packaging, CodeQL, accessibility, and real unpacked-extension behavior.
 
 ## Release highlights
+
+**Asterfold 3.9.4** removes the pointer-following light from the boards, so moving the pointer no longer leaves lighter rectangles on them in Chrome on Windows.
 
 **Asterfold 3.9.3** removes the lighter rectangular trail that the pointer highlight left on the boards in Chrome on Windows.
 
@@ -235,6 +237,7 @@ The Chrome Web Store listing linked above shows the current public version and s
 
 ## Version history
 
+1. **v3.9.4 — No more pointer trail.** The moving light under the pointer is gone; nothing on the boards repaints while the pointer moves, which is what left lighter rectangles behind it on Windows.
 1. **v3.9.3 — Pointer highlight trail fix.** The board highlight no longer gets its own GPU layer, so it leaves no lighter rectangles behind the pointer on Windows.
 1. **v3.9.2 — First minute and store page.** Welcome screen on install; localized name and summary; rating invitation once per release; new store screenshots, promo tiles and description.
 1. **v3.9.1 — Launcher menu fix.** A long page name is shortened instead of widening the menu; no focus ring on the first item after a mouse open.

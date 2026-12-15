@@ -31,7 +31,7 @@ describe("board contrast against uploaded wallpapers", () => {
     expect(Number(pending["--board-clear-max"])).toBeLessThanOrEqual(clear);
   });
 
-  it("caps built-in wallpapers by their measured ends, including the pointer highlight", () => {
+  it("caps built-in wallpapers by their measured ends, with headroom for white light on top", () => {
     for (const [wallpaperId, bright] of [["builtin-aurora", [254, 240, 196]], ["builtin-mesh", [205, 207, 166]], ["builtin-dusk", [255, 240, 254]]] as const) {
       const theme = { ...getThemePreset("graphite-dark"), backgroundMode: "wallpaper" as const, wallpaperId, wallpaperDim: 0 };
       const style = themeStyle(theme, null, null, true, "quality") as Record<string, string>;
@@ -39,10 +39,11 @@ describe("board contrast against uploaded wallpapers", () => {
       expect(clear, wallpaperId).toBeLessThan(0.6);
       const board = [38, 40, 44].map((value, index) => value * (1 - clear) + (bright[index] ?? 0) * clear);
       expect(ratio(luminance(board), luminance([245, 245, 246])), `${wallpaperId} plain`).toBeGreaterThanOrEqual(4.8);
-      // The dark-theme highlight is white light on top of the capped board.
-      const strength = Number(style["--glare-strength"]);
-      const lit = board.map((value) => value + strength * (255 - value));
-      expect(ratio(luminance(lit), luminance([245, 245, 246])), `${wallpaperId} under the highlight`).toBeGreaterThanOrEqual(4.5);
+      // The dark theme keeps headroom for 8% white light on top of the capped board, and no
+      // pointer highlight custom property is emitted any more.
+      expect(style["--glare-strength"]).toBeUndefined();
+      const lit = board.map((value) => value + 0.08 * (255 - value));
+      expect(ratio(luminance(lit), luminance([245, 245, 246])), `${wallpaperId} with light on top`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

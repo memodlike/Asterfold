@@ -260,10 +260,16 @@ test("main-screen boards follow the glass settings in every rendering tier", asy
   }
 });
 
-test("a restrained highlight follows the pointer on glass boards and stays off where it should", async () => {
-  const context = await chromium.launchPersistentContext(join(tmpdir(), `asterfold-glare-${String(Date.now())}`), {
+test("moving the pointer inside a board repaints nothing on the glass", async () => {
+  // A pointer-following light that was repainted on every move left a lighter, hard-edged trail
+  // along the pointer's path in Chrome on Windows. Once the hover state has settled, further moves
+  // inside a board must not repaint any compositor layer, in the live-blur and the frosted tiers.
+  const context = await chromium.launchPersistentContext(join(tmpdir(), `asterfold-pointer-${String(Date.now())}`), {
     executablePath: browserPath(), headless: false,
-    args: ["--headless=new", "--no-sandbox", "--disable-crash-reporter", "--disable-features=DisableLoadExtensionCommandLineSwitch", `--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+    args: ["--headless=new", "--no-sandbox", "--disable-crash-reporter", "--disable-features=DisableLoadExtensionCommandLineSwitch",
+      // Report a mouse, as on a desktop, so hover-only styles apply on runners without one.
+      "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
+      `--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
   });
   try {
     const worker = await extensionWorker(context);
@@ -272,52 +278,35 @@ test("a restrained highlight follows the pointer on glass boards and stays off w
     page.on("pageerror", (error) => failures.push(error.message));
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(`chrome-extension://${new URL(worker.url()).hostname}/newtab.html`);
-    const glare = (): Promise<{ opacity: number; transform: string; boardTransform: string }> => page.locator(".board").first().evaluate((board) => {
-      const layer = board.querySelector<HTMLElement>(".board__glare");
-      return { opacity: layer ? Number(getComputedStyle(layer).opacity) : -1, transform: layer?.style.transform ?? "", boardTransform: (board as HTMLElement).style.transform };
+    const cdp = await context.newCDPSession(page);
+    let painted = 0;
+    cdp.on("LayerTree.layerTreeDidChange", (event: { layers?: { paintCount: number }[] }) => {
+      if (event.layers) painted = event.layers.reduce((sum, layer) => sum + layer.paintCount, 0);
     });
-    const hover = async (fx: number, fy: number): Promise<void> => {
+    for (const [mode, performanceMode] of [["light", "quality"], ["dark", "quality"], ["light", "compatibility"]] as const) {
+      await seedTheme(page, { mode, performanceMode, surfaceOpacity: 0.6, blur: 16, backgroundMode: "wallpaper", wallpaperId: "builtin-aurora" });
+      expect(await page.locator(".board__glare").count(), "no pointer highlight element").toBe(0);
       const box = await page.locator(".board").first().boundingBox();
       if (!box) throw new Error("Board is not visible");
-      await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy, { steps: 4 });
-      await page.waitForTimeout(260);
-    };
-
-    await seedTheme(page, { mode: "light", performanceMode: "quality", surfaceOpacity: 0.6, blur: 16, backgroundMode: "wallpaper", wallpaperId: "builtin-aurora" });
-    await page.mouse.move(2, 2);
-    expect((await glare()).opacity, "no highlight without a pointer").toBe(0);
-    // The compositor's own view: while lit, the light must not get a GPU layer of its own. A moving
-    // layer over the glass left a lighter rectangular trail behind the pointer on Windows.
-    const cdp = await context.newCDPSession(page);
-    let layers: { width: number; height: number; drawsContent: boolean }[] = [];
-    cdp.on("LayerTree.layerTreeDidChange", (event: { layers?: typeof layers }) => { if (event.layers) layers = event.layers; });
-    await cdp.send("LayerTree.enable");
-    await hover(0.25, 0.3);
-    const first = await glare();
-    expect(first.opacity, "highlight appears under the pointer").toBeGreaterThan(0);
-    // The CSS size, not the on-screen one: where the runner reports no hover-capable pointer the light
-    // is display: none (0×0) and would match Chrome's empty 0×0 layers.
-    const glareSize = await page.locator(".board__glare").first().evaluate((layer) => Number.parseFloat(getComputedStyle(layer).width) * devicePixelRatio);
-    expect(glareSize, "the highlight has its CSS size").toBeGreaterThan(100);
-    expect(layers.length, "the layer tree was reported").toBeGreaterThan(0);
-    expect(layers.filter((layer) => layer.drawsContent && Math.abs(layer.width - glareSize) < 1 && Math.abs(layer.height - glareSize) < 1), "no compositor layer for the highlight").toEqual([]);
-    await cdp.send("LayerTree.disable");
-    await hover(0.75, 0.7);
-    const second = await glare();
-    expect(second.transform, "highlight follows the pointer").not.toBe(first.transform);
-    expect(second.boardTransform, "the drag-and-drop transform stays untouched").toBe("");
-    await page.mouse.move(2, 2);
-    await page.waitForTimeout(260);
-    expect((await glare()).opacity, "highlight leaves with the pointer").toBe(0);
-
-    await seedTheme(page, { mode: "dark", performanceMode: "software", surfaceOpacity: 0.6, backgroundMode: "wallpaper", wallpaperId: "builtin-aurora" });
-    await hover(0.5, 0.5);
-    expect((await glare()).opacity, "no moving highlight in the lightweight tier").toBe(0);
-
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await seedTheme(page, { mode: "dark", performanceMode: "quality", surfaceOpacity: 0.6, blur: 16, backgroundMode: "wallpaper", wallpaperId: "builtin-aurora" });
-    await hover(0.5, 0.5);
-    expect((await glare()).opacity, "no moving highlight with reduced motion").toBe(0);
+      await page.mouse.move(2, 2);
+      await cdp.send("LayerTree.enable");
+      // Enter the empty lower part of the board and let the hover state (border) settle.
+      await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.85, { steps: 3 });
+      // Wait until the page is quiet (startup reveal, wallpaper and hover transitions all done).
+      let settled = -1;
+      for (let check = 0; check < 40 && settled !== painted; check += 1) {
+        settled = painted;
+        await page.waitForTimeout(400);
+      }
+      expect(settled, "the page settles").toBe(painted);
+      for (let step = 1; step <= 24; step += 1) {
+        await page.mouse.move(box.x + box.width * (0.3 + step * 0.02), box.y + box.height * (0.85 - (step % 2) * 0.04));
+        await page.waitForTimeout(16);
+      }
+      await page.waitForTimeout(300);
+      expect(painted, `${mode} ${performanceMode}: no repaint while the pointer moves inside a board`).toBe(settled);
+      await cdp.send("LayerTree.disable");
+    }
     expect(failures).toEqual([]);
   } finally {
     await context.close();
