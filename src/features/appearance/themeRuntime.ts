@@ -62,9 +62,10 @@ export function themeStyle(
   const surfaceRgb = parseRgb(palette.surface);
   const textRgb = parseRgb(palette.text);
   const backgroundRgbs = knownBackgrounds.map(parseRgb).filter((value): value is NonNullable<typeof value> => value !== null);
-  // White pointer highlight strength; it lowers dark-theme text contrast, so the cap includes it.
-  const glare = performanceMode === "software" ? 0 : dark ? 0.08 : 0.32;
-  const clearMax = surfaceRgb && textRgb ? boardClearMax(surfaceRgb, textRgb, backgroundRgbs, glare) : BOARD_CLEAR_MAX;
+  // Contrast headroom for white light on top of a board (hover states). It was sized for the former
+  // pointer highlight and is kept so board transparency stays exactly as it was.
+  const lightHeadroom = performanceMode === "software" ? 0 : dark ? 0.08 : 0.32;
+  const clearMax = surfaceRgb && textRgb ? boardClearMax(surfaceRgb, textRgb, backgroundRgbs, lightHeadroom) : BOARD_CLEAR_MAX;
   const wallpaperTransform = !isGradient && performanceMode === "quality" && wallpaperImage !== "none" && theme.wallpaperZoom > 1 ? `scale(${theme.wallpaperZoom})` : "none";
   return {
     "--color-canvas": canvas, "--surface-rgb": palette.surface, "--color-surface": `rgb(${palette.surface} / ${theme.surfaceOpacity})`, "--surface-opacity": theme.surfaceOpacity,
@@ -73,7 +74,7 @@ export function themeStyle(
     "--color-success": palette.success, "--shadow-panel": palette.shadow, "--glass-blur": `${Math.min(32, theme.blur)}px`,
     "--overlay-blur": theme.blur <= 0 ? "0px" : `${Math.round(Math.min(40, Math.max(10, theme.blur * 1.3 + 6)))}px`,
     "--glass-highlight": dark ? "rgb(255 255 255 / .14)" : "rgb(255 255 255 / .70)", "--glass-sheen": theme.glassVariant === "clear" ? ".09" : ".18",
-    "--glass-clear-boost": theme.glassVariant === "clear" ? "1" : "0", "--board-clear-max": cssShare(clearMax), "--glare-strength": cssShare(glare),
+    "--glass-clear-boost": theme.glassVariant === "clear" ? "1" : "0", "--board-clear-max": cssShare(clearMax),
     "--radius-card": `${theme.radius}px`, "--font-scale": theme.fontScale, "--board-width": `${theme.boardWidth}px`, "--favicon-size": `${theme.faviconSize}px`,
     "--bookmark-row-height": theme.density === "compact" ? "20px" : theme.density === "spacious" ? "26px" : "22px",
     "--wallpaper-image": wallpaperImage, "--wallpaper-compat-image": compatibilityImage, "--wallpaper-software-image": softwareImage, "--wallpaper-dim": wallpaperImage === "none" ? 0 : theme.wallpaperDim,

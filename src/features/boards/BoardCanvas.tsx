@@ -21,7 +21,6 @@ import { Button } from "../../components/Button";
 import { useI18n } from "../../i18n";
 import { BoardColumn } from "./BoardColumn";
 import { useBoardFrost } from "./boardFrost";
-import { useBoardGlare } from "./boardGlare";
 import { packBoards } from "./layout";
 
 interface BoardCanvasProps {
@@ -62,13 +61,8 @@ export function BoardCanvas(props: BoardCanvasProps) {
   const { t } = useI18n();
   const [active, setActive] = useState<{ type: "board" | "bookmark"; title: string } | null>(null);
   // A callback ref: the track mounts only once the page has boards.
-  const glareRef = useBoardGlare();
   const frostRef = useBoardFrost();
-  const trackRef = useCallback((track: HTMLDivElement | null) => {
-    const releaseGlare = glareRef(track);
-    const releaseFrost = frostRef(track);
-    return () => { releaseGlare?.(); releaseFrost?.(); };
-  }, [frostRef, glareRef]);
+  const trackRef = useCallback((track: HTMLDivElement | null) => frostRef(track), [frostRef]);
   const keyboardCoordinates = useCallback<KeyboardCoordinateGetter>((event, args) => {
     if (args.context.active?.data.current?.type !== "board") return sortableKeyboardCoordinates(event, args);
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.code)) return undefined;
