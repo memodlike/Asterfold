@@ -62,4 +62,4 @@ The production dependency audit is required to pass with zero high-severity runt
 
 Privacy Mode is visual shoulder-surfing protection, not encryption. Local malware or a compromised Chrome profile can read extension data. Destination websites remain outside Asterfold's trust boundary. Chrome Web Store approval and representative low-end Windows GPU profiling are external validation steps.
 
-Final command results and artifact hashes are recorded only after branch CI completes in `docs/audit/EVIDENCE.md`.
+Release gate results, checksums, SBOM and provenance are attached to each GitHub Release by `.github/workflows/release.yml`.
