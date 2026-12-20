@@ -1,6 +1,6 @@
-# Chrome Web Store submission values — Asterfold 3.9.4
+# Chrome Web Store submission values — Asterfold 3.9.5
 
-Current version: 3.9.4
+Current version: 3.9.5
 Copy these values into the owner Dashboard only after checking them against the final release ZIP.
 
 ## Core values
