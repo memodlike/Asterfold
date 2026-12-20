@@ -15,11 +15,13 @@ describe("balanced renderer", () => {
     const boardRule = /\.board \{[^}]+\}/u.exec(css)?.[0] ?? "";
     const blurLayer = /\.board::before \{[^}]+\}/u.exec(css)?.[0] ?? "";
     // Boards never hard-code a blur; the rendering tier decides through one token. The blur lives on
-    // its own shadow-free layer, and the shadowed, draggable board has neither blur nor transforms.
+    // its own shadow-free layer flush with the borderless board, and the border sits on ::after so
+    // the backdrop-filter cannot sample or blur the board's own border on hover.
     expect(blurLayer).toContain("backdrop-filter: var(--board-filter)");
-    expect(blurLayer).toContain("inset: -1px");
+    expect(blurLayer).toContain("inset: 0");
     expect(blurLayer).not.toMatch(/backdrop-filter:\s*blur|var\(--shadow-panel\)/u);
     expect(boardRule).not.toContain("backdrop-filter");
+    expect(boardRule).toContain("border: 0");
     expect(boardRule).not.toMatch(/transition:[^;]*transform/u);
     expect(css).not.toMatch(/\.board(?::hover|\.is-over) \{[^}]*transform/u);
     const root = /:root \{[^}]+\}/u.exec(material)?.[0] ?? "";

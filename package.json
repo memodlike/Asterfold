@@ -1,6 +1,6 @@
 {
   "name": "asterfold",
-  "version": "3.9.4",
+  "version": "3.9.5",
   "private": true,
   "type": "module",
   "packageManager": "npm@10.9.8",

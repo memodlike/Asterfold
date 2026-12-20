@@ -12,6 +12,43 @@ export const BUILTIN_WALLPAPERS = [
   { id: "builtin-dusk", labelKey: "settings.wallpaperDusk", value: 'url("/wallpapers/dusk.webp")', compatibilityValue: 'url("/wallpapers/dusk-compat.webp")' },
 ] as const;
 
+export const GLASS_BLUR_MAX = 32;
+export const BALANCED_WALLPAPER_BLUR_MAX = 6;
+export const BALANCED_BOARD_BLUR_MAX = 8;
+export const QUALITY_BOARD_SATURATION = 1.65;
+export const BALANCED_BOARD_SATURATION = 1.4;
+
+export interface BoardFrostFilter {
+  wallpaperBlur: number;
+  wallpaperSaturation: number;
+  wallpaperZoom: number;
+  boardBlur: number;
+  boardSaturation: number;
+  totalBlur: number;
+  totalSaturation: number;
+}
+
+/** Exact wallpaper + board filter values used by `themeStyle` and `material.css` for live-blur tiers. */
+export function boardFrostFilter(performanceMode: "quality" | "balanced", theme: ThemeConfig): BoardFrostFilter {
+  const rawWallpaperBlur = Number.isFinite(theme.wallpaperBlur) ? Math.max(0, theme.wallpaperBlur) : 0;
+  const rawWallpaperSaturation = Number.isFinite(theme.wallpaperSaturation) && theme.wallpaperSaturation >= 0 ? theme.wallpaperSaturation : 1;
+  const rawGlassBlur = Number.isFinite(theme.blur) ? Math.max(0, Math.min(GLASS_BLUR_MAX, theme.blur)) : 0;
+  const rawZoom = Number.isFinite(theme.wallpaperZoom) && theme.wallpaperZoom > 1 ? theme.wallpaperZoom : 1;
+  const wallpaperBlur = performanceMode === "balanced" ? Math.min(BALANCED_WALLPAPER_BLUR_MAX, rawWallpaperBlur) : rawWallpaperBlur;
+  const wallpaperZoom = performanceMode === "quality" ? rawZoom : 1;
+  const boardBlur = performanceMode === "balanced" ? Math.min(BALANCED_BOARD_BLUR_MAX, rawGlassBlur) : rawGlassBlur;
+  const boardSaturation = performanceMode === "balanced" ? BALANCED_BOARD_SATURATION : QUALITY_BOARD_SATURATION;
+  return {
+    wallpaperBlur,
+    wallpaperSaturation: rawWallpaperSaturation,
+    wallpaperZoom,
+    boardBlur,
+    boardSaturation,
+    totalBlur: Math.hypot(wallpaperBlur * wallpaperZoom, boardBlur),
+    totalSaturation: rawWallpaperSaturation * boardSaturation,
+  };
+}
+
 export function themeStyle(
   theme: ThemeConfig,
   wallpaperUrl: string | null,
@@ -48,7 +85,7 @@ export function themeStyle(
       : "none";
   const canvas = theme.backgroundMode === "solid" ? theme.canvas : palette.canvas;
   const wallpaperFilter = !isGradient && (performanceMode === "quality" || performanceMode === "balanced") && (theme.wallpaperBlur > 0 || theme.wallpaperSaturation !== 1)
-    ? `blur(${performanceMode === "balanced" ? Math.min(6, theme.wallpaperBlur) : theme.wallpaperBlur}px) saturate(${theme.wallpaperSaturation})`
+    ? `blur(${performanceMode === "balanced" ? Math.min(BALANCED_WALLPAPER_BLUR_MAX, theme.wallpaperBlur) : theme.wallpaperBlur}px) saturate(${theme.wallpaperSaturation})`
     : "none";
   const accent = readableAccent(theme.accentMode === "custom" ? theme.accent : automaticAccent(theme) ?? theme.accent, dark);
   // Known background colours cap how much of them a board may show, so text stays AA: the canvas,
@@ -71,7 +108,7 @@ export function themeStyle(
     "--color-canvas": canvas, "--surface-rgb": palette.surface, "--color-surface": `rgb(${palette.surface} / ${theme.surfaceOpacity})`, "--surface-opacity": theme.surfaceOpacity,
     "--color-surface-solid": palette.surfaceSolid, "--color-surface-elevated": palette.surfaceElevated, "--color-text": palette.text, "--color-text-secondary": palette.secondary, "--color-text-secondary-base": palette.secondary,
     "--border-rgb": palette.border, "--color-border": `rgb(${palette.border} / ${dark ? ".15" : ".10"})`, "--color-accent": accent, "--color-on-accent": onAccentColor(accent), "--color-danger": palette.danger,
-    "--color-success": palette.success, "--shadow-panel": palette.shadow, "--glass-blur": `${Math.min(32, theme.blur)}px`,
+    "--color-success": palette.success, "--shadow-panel": palette.shadow, "--glass-blur": `${Math.min(GLASS_BLUR_MAX, theme.blur)}px`,
     "--overlay-blur": theme.blur <= 0 ? "0px" : `${Math.round(Math.min(40, Math.max(10, theme.blur * 1.3 + 6)))}px`,
     "--glass-highlight": dark ? "rgb(255 255 255 / .14)" : "rgb(255 255 255 / .70)", "--glass-sheen": theme.glassVariant === "clear" ? ".09" : ".18",
     "--glass-clear-boost": theme.glassVariant === "clear" ? "1" : "0", "--board-clear-max": cssShare(clearMax),

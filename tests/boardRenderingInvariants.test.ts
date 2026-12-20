@@ -47,4 +47,52 @@ describe("Board rendering & pointer highlight invariants", () => {
     expect(boardBody).toContain("z-index: 0");
     expect(boardBody).not.toContain("isolation: isolate");
   });
+
+  it("keeps the board border on ::after above ::before so live backdrop-filter never blurs or repaints the border on hover", () => {
+    const boardRule = /\.board\s*\{([^}]+)\}/.exec(globalCss)?.[1] ?? "";
+    const beforeRule = /\.board::before\s*\{([^}]+)\}/.exec(globalCss)?.[1] ?? "";
+    const afterRule = /\.board::after\s*\{([^}]+)\}/.exec(globalCss)?.[1] ?? "";
+
+    // No border or border-color transition on .board itself (it paints behind ::before at z-index: -2).
+    expect(boardRule).toMatch(/border:\s*0\b/u);
+    expect(boardRule).not.toMatch(/transition:[^;]*border-color/u);
+    expect(globalCss).not.toMatch(/\.board:hover\s*\{[^}]*border-color/u);
+    expect(globalCss).not.toMatch(/\.board\.is-over\s*\{[^}]*border-color/u);
+
+    // ::before sits flush with the borderless board, behind ::after.
+    expect(beforeRule).toContain("inset: 0");
+    expect(beforeRule).toContain("z-index: -2");
+
+    // ::after paints the border above ::before and owns the hover/drag-over border-color transitions.
+    expect(afterRule).toContain("inset: 0");
+    expect(afterRule).toContain("border: 1px solid var(--color-border)");
+    expect(afterRule).toContain("pointer-events: none");
+    expect(globalCss).toMatch(/\.board:hover::after\s*\{[^}]*border-color:/u);
+    expect(globalCss).toMatch(/\.board\.is-over::after\s*\{[^}]*border-color:/u);
+
+    // Accessibility overrides keep .board/.board::before borderless and style ::after.
+    expect(globalCss).toMatch(/@media \(prefers-contrast: more\) \{[^\n]*\.app-shell \.board::after \{ border-width: 2px; \}/u);
+    expect(globalCss).toMatch(/@media \(forced-colors: active\) \{[^\n]*\.app-shell \.board::after \{ border: 1px solid CanvasText; \}/u);
+  });
+
+  it("removes live backdrop-filter on .board::before in quality and balanced while a pre-blurred wallpaper copy is applied", () => {
+    const materialCss = readFileSync(resolve("src/styles/material.css"), "utf-8");
+    const mediaStart = materialCss.indexOf("@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {\n  html[data-frost=\"on\"]");
+    expect(mediaStart).toBeGreaterThan(-1);
+    const frostMediaBlock = materialCss.slice(mediaStart);
+    const rule = /html\[data-frost="on"\]:is\(\[data-performance="quality"\], \[data-performance="balanced"\]\) \.board-track > \.board::before\s*\{([^}]+)\}/u.exec(frostMediaBlock)?.[1] ?? "";
+
+    expect(rule).toMatch(/-webkit-backdrop-filter:\s*none;/u);
+    expect(rule).toMatch(/\bbackdrop-filter:\s*none;/u);
+    expect(rule).toContain("var(--frost-image)");
+    expect(rule).toContain("linear-gradient(145deg, rgb(255 255 255 / var(--glass-sheen)), transparent 34%)");
+    expect(rule).toContain("var(--wallpaper-dim, 0)");
+    expect(rule).toContain("var(--frost-size, cover)");
+    // Attached to the viewport like the fixed wallpaper, so scrolling keeps the copy lined up.
+    expect(rule).toContain("var(--frost-x, 0px) var(--frost-y, 0px)");
+    expect(rule).toMatch(/background-attachment:\s*scroll, scroll, scroll, fixed;/u);
+
+    // First paint and non-wallpaper backgrounds still use --board-filter.
+    expect(globalCss).toMatch(/\.board::before\s*\{[^}]*backdrop-filter:\s*var\(--board-filter\)/u);
+  });
 });

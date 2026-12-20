@@ -1,3 +1,9 @@
+# Asterfold 3.9.5
+
+## Square tiles on hover fixed
+
+- **No square tiles inside the boards**: in Maximum quality and Balanced, hovering a board over a wallpaper could leave lighter squares with hard edges inside it, most visible when the boards were made less transparent. The boards blurred the wallpaper live, and every hover change (a bookmark row, its icon, the + button, the border) made Chrome recompute that blur only inside a small rectangle, which on Windows no longer matched the rest of the glass. Smooth glass and Lightweight already used a pre-blurred copy of the wallpaper and never showed it. Now Maximum quality and Balanced do the same with a full-quality copy that follows the wallpaper blur, saturation, zoom and position and the glass blur setting, so nothing is re-blurred on hover. The boards look the same (measured difference under 1 of 255 on average) and stay aligned while the page scrolls. Gradients and plain colours keep the live blur, where no tile can appear.
+
 # Asterfold 3.9.4
 
 ## Pointer trail removed for good
