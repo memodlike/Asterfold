@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applyFrost, buildFrost, FROST_CACHE_KEY, FROST_EVENT, frostGeometry, readFrost, storeFrost } from "../src/features/appearance/frost";
+import { createDefaultSettings } from "../src/db/defaults";
+import { applyFrost, buildFrost, buildLiveFrost, FROST_CACHE_KEY, FROST_EVENT, frostGeometry, liveFrostPlan, readFrost, storeFrost } from "../src/features/appearance/frost";
+import { boardFrostFilter } from "../src/features/appearance/themeRuntime";
 
 const URL_OK = "data:image/webp;base64,UklGRgQAAABXRUJQ";
 
@@ -86,5 +88,120 @@ describe("frosted boards without live blur", () => {
     expect(drawImage).toHaveBeenCalledTimes(1);
     await expect(buildFrost("x", "/broken.webp")).resolves.toBeNull();
     spy.mockRestore();
+  });
+
+  it("composes wallpaper and board filters using the real tier limits", () => {
+    const base = createDefaultSettings().theme;
+    const quality = boardFrostFilter("quality", { ...base, wallpaperBlur: 10, wallpaperSaturation: 0.8, wallpaperZoom: 1.5, blur: 16 });
+    expect(quality.wallpaperBlur).toBe(10);
+    expect(quality.wallpaperZoom).toBe(1.5);
+    expect(quality.boardBlur).toBe(16);
+    expect(quality.boardSaturation).toBe(1.65);
+    expect(quality.totalBlur).toBeCloseTo(Math.hypot(15, 16), 6);
+    expect(quality.totalSaturation).toBeCloseTo(0.8 * 1.65, 6);
+
+    const balanced = boardFrostFilter("balanced", { ...base, wallpaperBlur: 10, wallpaperSaturation: 1.2, wallpaperZoom: 1.5, blur: 20 });
+    expect(balanced.wallpaperBlur).toBe(6);
+    expect(balanced.wallpaperZoom).toBe(1);
+    expect(balanced.boardBlur).toBe(8);
+    expect(balanced.boardSaturation).toBe(1.4);
+    expect(balanced.totalBlur).toBeCloseTo(Math.hypot(6, 8), 6);
+    expect(balanced.totalSaturation).toBeCloseTo(1.2 * 1.4, 6);
+  });
+
+  it("plans live-tier canvas size, blur sigma, padding and cover/zoom draw rect", () => {
+    // Blur 16 on 1280×720 dpr=1 scales box (1356.8×763.2) by 3/16 so sigmaCanvas ≈ 3.
+    const plan = liveFrostPlan({
+      viewportWidth: 1280, viewportHeight: 720, devicePixelRatio: 1,
+      position: "center", zoom: 1, totalBlur: 16, totalSaturation: 1.65,
+    }, 16 / 9);
+    expect(plan.width).toBe(254);
+    expect(plan.height).toBe(143);
+    expect(plan.sigmaCanvas).toBeCloseTo(3, 1);
+    expect(plan.pad).toBe(Math.ceil(plan.sigmaCanvas * 3));
+    expect(plan.draw.x).toBeCloseTo(0, 1);
+    expect(plan.draw.y).toBeCloseTo(0, 1);
+    expect(plan.draw.width).toBeCloseTo(plan.width, 1);
+    expect(plan.draw.height).toBeCloseTo(plan.height, 1);
+
+    // Low blur is capped to viewport × dpr while preserving the box aspect ratio.
+    const capped = liveFrostPlan({
+      viewportWidth: 1280, viewportHeight: 720, devicePixelRatio: 1,
+      position: "center", zoom: 1, totalBlur: 0, totalSaturation: 1.65,
+    }, 16 / 9);
+    expect(capped.width).toBe(1280);
+    expect(capped.height).toBe(720);
+    expect(capped.sigmaCanvas).toBe(0);
+    expect(capped.pad).toBe(0);
+
+    // Very high blur keeps a minimum width of 64 px and adjusts sigmaCanvas to match physical px.
+    const tiny = liveFrostPlan({
+      viewportWidth: 1280, viewportHeight: 720, devicePixelRatio: 1,
+      position: "left top", zoom: 1.5, totalBlur: 80, totalSaturation: 1.4,
+    }, 16 / 9);
+    expect(tiny.width).toBe(64);
+    expect(tiny.height).toBe(36);
+    expect(tiny.sigmaCanvas).toBeCloseTo(80 * (64 / (1280 * 1.06)), 4);
+    expect(tiny.draw.width).toBeCloseTo(64 * 1.5, 4);
+    expect(tiny.draw.x).toBeCloseTo(-64 * 0.25, 4);
+    expect(tiny.draw.y).toBeCloseTo(-36 * 0.25, 4);
+  });
+
+  it("renders live-tier frost to a blob URL without touching localStorage", async () => {
+    const drawImage = vi.fn();
+    const contexts: { drawImage: ReturnType<typeof vi.fn>; filter: string; imageSmoothingEnabled: boolean; imageSmoothingQuality: string }[] = [];
+    const created: HTMLCanvasElement[] = [];
+    const createElement = document.createElement.bind(document);
+    const spy = vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      if (tag !== "canvas") return createElement(tag);
+      const context = { drawImage, filter: "", imageSmoothingEnabled: false, imageSmoothingQuality: "low" };
+      contexts.push(context);
+      const canvas = {
+        width: 0,
+        height: 0,
+        getContext: () => context,
+        toBlob: (callback: BlobCallback) => callback(new Blob(["png"], { type: "image/png" })),
+      } as unknown as HTMLCanvasElement;
+      created.push(canvas);
+      return canvas;
+    });
+    const originalCreateObjectUrl = URL.createObjectURL.bind(URL);
+    const createObjectURL = vi.fn(() => "blob:live-frost");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    class FakeImage {
+      public decoding = "";
+      public src = "";
+      public naturalWidth = 1920;
+      public naturalHeight = 1080;
+      public decode(): Promise<void> { return this.src.includes("broken") ? Promise.reject(new Error("decode")) : Promise.resolve(); }
+    }
+    vi.stubGlobal("Image", FakeImage);
+
+    try {
+      const entry = await buildLiveFrost("builtin-aurora", "/wallpapers/quiet-aurora.webp", {
+        viewportWidth: 1280, viewportHeight: 720, devicePixelRatio: 1,
+        position: "center", zoom: 1, totalBlur: 16, totalSaturation: 1.65,
+      });
+      expect(entry).toEqual({ id: "builtin-aurora", url: "blob:live-frost", aspect: 1280 / 720 });
+      expect(localStorage.getItem(FROST_CACHE_KEY)).toBeNull();
+      expect(created).toHaveLength(2);
+      expect(created[0]!.width).toBe(254);
+      expect(created[1]!.width).toBe(254 + 18);
+      expect(contexts[0]!.filter).toMatch(/^blur\(.*px\) saturate\(1\.65\)$/u);
+      // 1 crisp draw + 9 clamp-to-edge tiles + 1 blurred composite draw.
+      expect(drawImage).toHaveBeenCalledTimes(11);
+      expect(createObjectURL).toHaveBeenCalledOnce();
+      await expect(buildLiveFrost("x", "/broken.webp", {
+        viewportWidth: 1280, viewportHeight: 720, devicePixelRatio: 1,
+        position: "center", zoom: 1, totalBlur: 16, totalSaturation: 1.65,
+      })).resolves.toBeNull();
+      await expect(buildLiveFrost("x", "/wallpapers/quiet-aurora.webp", {
+        viewportWidth: 0, viewportHeight: 720, devicePixelRatio: 1,
+        position: "center", zoom: 1, totalBlur: 16, totalSaturation: 1.65,
+      })).resolves.toBeNull();
+    } finally {
+      Object.defineProperty(URL, "createObjectURL", { configurable: true, value: originalCreateObjectUrl });
+      spy.mockRestore();
+    }
   });
 });

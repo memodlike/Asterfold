@@ -18,12 +18,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .board-track--left { margin-right: auto; }
 .board-track--center { margin-inline: auto; }
 .board-track--right { margin-left: auto; }
-.board { position: relative; z-index: 0; min-width: 0; min-height: 0; height: auto; padding: 11px 11px 10px; border: 1px solid var(--color-border); border-radius: calc(var(--radius-card) + 3px); color: var(--color-text); background: transparent; box-shadow: var(--shadow-panel); contain: layout style; overflow: hidden; transition: border-color 130ms ease; }
+.board { position: relative; z-index: 0; min-width: 0; min-height: 0; height: auto; padding: 12px 12px 11px; border: 0; border-radius: calc(var(--radius-card) + 3px); color: var(--color-text); background: transparent; box-shadow: var(--shadow-panel); contain: layout style; overflow: hidden; }
 /* The glass material (blur, tint, sheen, top highlight) is one inner layer, exactly the board's shape
-   and without the drop shadow. With backdrop-filter on the shadowed board itself, Chrome can grow the
-   blur layer into the shadow area and paint a light band with a hard edge over the board above while
-   hovering. The board keeps only its border and shadow. */
-.board::before { content: ""; position: absolute; z-index: -2; inset: -1px; border-radius: inherit; pointer-events: none; background: linear-gradient(145deg, rgb(255 255 255 / var(--glass-sheen)), transparent 34%), rgb(var(--surface-rgb) / var(--board-alpha, .66)); box-shadow: inset 0 1px 0 var(--glass-highlight); -webkit-backdrop-filter: var(--board-filter); backdrop-filter: var(--board-filter); }
+   and without the drop shadow or outer border. With backdrop-filter on the shadowed board itself,
+   Chrome can grow the blur layer into the shadow area and paint a light band with a hard edge over
+   the board above while hovering. Keeping the border on ::after (above ::before, never on .board)
+   stops ::before's backdrop-filter from sampling and blurring the board's own border and prevents
+   border-color hover transitions from repainting the shadow-expanded .board layer behind the glass. */
+.board::before { content: ""; position: absolute; z-index: -2; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(145deg, rgb(255 255 255 / var(--glass-sheen)), transparent 34%), rgb(var(--surface-rgb) / var(--board-alpha, .66)); box-shadow: inset 0 1px 0 var(--glass-highlight); -webkit-backdrop-filter: var(--board-filter); backdrop-filter: var(--board-filter); }
+.board::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: inherit; pointer-events: none; transition: border-color 130ms ease; }
 /* No pointer-following highlight on the boards. Anything repainted on every pointer move over the
    glass (a moving light, in its own layer or not) left a lighter, hard-edged trail along the pointer's
    path in Chrome on Windows. Boards change only on enter and leave: border and the hovered row. */
@@ -31,8 +34,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
    colour. Board text itself uses the primary colour, which the contrast cap in boardContrast.ts protects. */
 .board, .empty-state { --color-text-secondary: color-mix(in srgb, var(--color-text) 40%, var(--color-text-secondary-base, #6e7077)); }
 /* No transform on the board: it is the drag-and-drop element and carries the glass. */
-.board:hover { border-color: rgb(var(--border-rgb) / .22); }
-.board.is-over { border-color: color-mix(in srgb, var(--color-accent) 44%, transparent); }
+.board:hover::after { border-color: rgb(var(--border-rgb) / .22); }
+.board.is-over::after { border-color: color-mix(in srgb, var(--color-accent) 44%, transparent); }
 .board.is-dragging { opacity: .28; }
 .board__header { display: flex; align-items: center; min-height: 28px; margin-bottom: 5px; padding: 0 2px 3px 4px; }
 .board__title { min-width: 0; flex: 1; padding: 3px 0; text-align: left; background: transparent; letter-spacing: -.012em; }
@@ -227,7 +230,7 @@ html[data-performance="software"] .board::before { background-image: none; }
 .performance-compatibility .bookmark-card__surface, .performance-software .bookmark-card__surface, .low-power-mode .bookmark-card__surface { transition: background-color 100ms ease-out; }
 .performance-compatibility .bookmark-card:not(.is-dragging):hover .bookmark-card__surface, .performance-compatibility .bookmark-card:not(.is-dragging):focus-within .bookmark-card__surface, .performance-compatibility .bookmark-card.is-selected:not(.is-dragging) .bookmark-card__surface, .performance-software .bookmark-card:not(.is-dragging):hover .bookmark-card__surface, .performance-software .bookmark-card:not(.is-dragging):focus-within .bookmark-card__surface, .performance-software .bookmark-card.is-selected:not(.is-dragging) .bookmark-card__surface, .low-power-mode .bookmark-card:not(.is-dragging):hover .bookmark-card__surface, .low-power-mode .bookmark-card:not(.is-dragging):focus-within .bookmark-card__surface, .low-power-mode .bookmark-card.is-selected:not(.is-dragging) .bookmark-card__surface { transform: none; }
 .performance-compatibility .bookmark-card .favicon, .performance-software .bookmark-card .favicon, .low-power-mode .bookmark-card .favicon { transform: none !important; transition: none !important; }
-.motion-drag-disabled .board, .motion-drag-disabled .bookmark-card { transition: none !important; }
+.motion-drag-disabled .board, .motion-drag-disabled .board::after, .motion-drag-disabled .bookmark-card { transition: none !important; }
 .toast > span { flex: 1; }
 .toast--error > svg { color: var(--color-danger); }
 .toast--success > svg { color: var(--color-success); }
@@ -260,7 +263,7 @@ html[data-performance="software"] .board::before { background-image: none; }
 @media (max-height: 760px) {
   .canvas { padding: 12px 24px 34px; }
   .board-track { padding-top: 8px; gap: 8px; }
-  .board { padding: 8px 10px 7px; }
+  .board { padding: 9px 11px 8px; }
   .board__header { min-height: 24px; margin-bottom: 2px; }
   .bookmark-card { height: 20px; }
 }
@@ -292,5 +295,5 @@ html[data-performance="software"] .board::before { background-image: none; }
 /* Accessibility fallbacks. `.app-shell .board` matches the specificity of the tier rules above
    (`.performance-compatibility .board`), so the solid fallback also wins in Smooth glass. */
 @media (prefers-reduced-transparency: reduce) { .board, .app-shell .board, .app-shell .board::before, .modal, .launcher-menu, .launcher-discovery, .review-nudge, .context-menu, .empty-state, .bulk-toolbar, .toast, .spotlight__field, .spotlight__panel, .settings-tile, .select-popover, .onboarding-tile, .drag-overlay, .settings-modal .modal__header, .launcher-trigger { background: var(--color-surface-solid); backdrop-filter: none; -webkit-backdrop-filter: none; } .wallpaper { filter: none; transform: none; } }
-@media (prefers-contrast: more) { .board, .app-shell .board, .app-shell .board::before, .modal, .launcher-menu, .launcher-discovery, .review-nudge, .context-menu, .empty-state, .bulk-toolbar, .toast, .spotlight__field, .spotlight__panel, .settings-tile, .select-popover, .onboarding-tile, .drag-overlay, .settings-modal .modal__header, .launcher-trigger { border-width: 2px; background: var(--color-surface-solid); backdrop-filter: none; } .bookmark-card:hover, .bookmark-card:focus-within { outline: 2px solid currentColor; } }
-@media (forced-colors: active) { .board, .app-shell .board, .app-shell .board::before, .modal, .launcher-menu, .launcher-discovery, .review-nudge, .context-menu, .empty-state, .bulk-toolbar, .toast, .spotlight__field, .spotlight__panel, .settings-tile, .select-popover, .onboarding-tile, .drag-overlay, .settings-modal .modal__header, .launcher-trigger { border: 1px solid CanvasText; background: Canvas; backdrop-filter: none; } .bookmark-card:hover, button:hover { outline: 1px solid Highlight; } .wallpaper { display: none; } }
+@media (prefers-contrast: more) { .board, .app-shell .board, .app-shell .board::before, .modal, .launcher-menu, .launcher-discovery, .review-nudge, .context-menu, .empty-state, .bulk-toolbar, .toast, .spotlight__field, .spotlight__panel, .settings-tile, .select-popover, .onboarding-tile, .drag-overlay, .settings-modal .modal__header, .launcher-trigger { border-width: 2px; background: var(--color-surface-solid); backdrop-filter: none; } .app-shell .board, .app-shell .board::before { border: 0; } .app-shell .board::after { border-width: 2px; } .bookmark-card:hover, .bookmark-card:focus-within { outline: 2px solid currentColor; } }
+@media (forced-colors: active) { .board, .app-shell .board, .app-shell .board::before, .modal, .launcher-menu, .launcher-discovery, .review-nudge, .context-menu, .empty-state, .bulk-toolbar, .toast, .spotlight__field, .spotlight__panel, .settings-tile, .select-popover, .onboarding-tile, .drag-overlay, .settings-modal .modal__header, .launcher-trigger { border: 1px solid CanvasText; background: Canvas; backdrop-filter: none; } .app-shell .board, .app-shell .board::before { border: 0; } .app-shell .board::after { border: 1px solid CanvasText; } .bookmark-card:hover, button:hover { outline: 1px solid Highlight; } .wallpaper { display: none; } }

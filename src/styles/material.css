@@ -315,4 +315,21 @@ html[data-performance="software"] :is(.modal, .launcher-menu, .context-menu, .se
     background-size: auto, auto, var(--frost-size, cover);
     background-position: 0 0, 0 0, calc(var(--frost-x, 0px) - var(--frost-bx, 0px)) calc(var(--frost-y, 0px) - var(--frost-by, 0px));
   }
+  /* Maximum quality and Balanced keep their sheen/tint/dim layers and drop live backdrop-filter
+     only while the pre-blurred copy of the wallpaper is applied. A live backdrop blur over a
+     wallpaper image is recomputed only inside each small rect that hover repaints, which left
+     hard-edged lighter squares inside the boards (Chrome on Windows). The copy is attached to the
+     viewport like the fixed wallpaper, so it stays aligned while the page scrolls. */
+  html[data-frost="on"]:is([data-performance="quality"], [data-performance="balanced"]) .board-track > .board::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-image:
+      linear-gradient(145deg, rgb(255 255 255 / var(--glass-sheen)), transparent 34%),
+      linear-gradient(rgb(var(--surface-rgb) / var(--board-alpha)), rgb(var(--surface-rgb) / var(--board-alpha))),
+      linear-gradient(rgb(0 0 0 / var(--wallpaper-dim, 0)), rgb(0 0 0 / var(--wallpaper-dim, 0))),
+      var(--frost-image);
+    background-size: auto, auto, auto, var(--frost-size, cover);
+    background-position: 0 0, 0 0, 0 0, var(--frost-x, 0px) var(--frost-y, 0px);
+    background-attachment: scroll, scroll, scroll, fixed;
+  }
 }
