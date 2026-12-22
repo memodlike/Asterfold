@@ -1,3 +1,16 @@
+# Asterfold 4.0.0
+
+## Bring your bookmarks from anywhere, still with no permissions
+
+- **Drop a file anywhere on the tab**: browser bookmarks (HTML), Arc, Toby, OneTab, Markdown, a plain list of links or an Asterfold backup. Asterfold recognises the format by its content, shows how many bookmarks and Boards it found, and writes nothing until you confirm. Folders, spaces and lists become Boards, and link names are kept.
+- **Bring only what is new**: drop a fresh export later and Asterfold suggests the Page that already holds those links. It adds new links to the same Boards, skips the rest and tells you how many of each.
+- **Paste a whole list**: text copied from OneTab, Arc or a Markdown note opens the same preview. Links written as `[Name](address)` or `address | Name` keep their names.
+- **Six ready styles on the welcome screen**: one click sets the wallpaper or gradient, the glass and the accent colour.
+- **Picture of your tab**: Settings → Data & privacy → Save picture makes a PNG of your Boards. Names are hidden unless you turn them on. It is drawn on your computer and sent nowhere.
+- **Still no permissions**: Chrome's page for the extension lists only that it replaces the new tab page, before and after an import: nothing about bookmarks, history or websites. We tested an optional bookmarks permission and rejected it: once granted, Chrome keeps its warning there for good (ADR-024).
+- **Open source**: Asterfold is now licensed under GPL-3.0.
+- **Under the hood**: current versions of the libraries, and one import path for files, drops and pasted text instead of two.
+
 # Asterfold 3.9.5
 
 ## Square tiles on hover fixed

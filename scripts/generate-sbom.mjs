@@ -29,8 +29,8 @@ packages.push({
   versionInfo: packageJson.version,
   downloadLocation: "NOASSERTION",
   filesAnalyzed: false,
-  licenseConcluded: "NOASSERTION",
-  licenseDeclared: "NOASSERTION",
+  licenseConcluded: packageJson.license,
+  licenseDeclared: packageJson.license,
   copyrightText: "NOASSERTION",
   primaryPackagePurpose: "APPLICATION",
 });

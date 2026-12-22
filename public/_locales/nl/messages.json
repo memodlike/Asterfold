@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Elk nieuw tabblad wordt een visueel bord met je bladwijzers: speed dial, direct zoeken, achtergronden. Zonder account.",
+    "message": "Je bladwijzers op glazen borden in elk nieuw tabblad: speed dial, direct zoeken, achtergronden. Geen account of rechten nodig.",
     "description": "Item summary, at most 132 characters."
   }
 }

@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Cada nueva pestaña se vuelve un tablero visual de tus marcadores: speed dial, búsqueda al instante, fondos. Sin cuenta.",
+    "message": "Tus marcadores en tableros de cristal en cada nueva pestaña: speed dial, búsqueda y fondos. Sin cuenta ni permisos.",
     "description": "Item summary, at most 132 characters."
   }
 }

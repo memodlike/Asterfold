@@ -9,7 +9,7 @@ import { ImportError, ValidationError } from "../domain/errors";
 import { allocateBetween, allocateManyAtEnd, compareRanks } from "../domain/ordering";
 import { backupSchema, type AsterfoldBackup } from "../domain/schemas";
 import { normalizeUrl } from "../domain/urls";
-import { normalizeDescription, normalizeEntityTitle } from "../domain/text";
+import { MAX_TITLE_LENGTH, normalizeDescription, normalizeEntityTitle } from "../domain/text";
 import { recoverBookmarkTitle } from "../domain/bookmarkNaming";
 import { IMPORT_LIMITS } from "../domain/importLimits";
 import { safeCustomIconUrl } from "../domain/icons";
@@ -50,7 +50,7 @@ export interface BackupImportPreview {
   estimatedBytes: number;
 }
 
-function assertNoPrototypeKeys(value: unknown): void {
+export function assertNoPrototypeKeys(value: unknown): void {
   const stack: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }];
   let nodes = 0;
   while (stack.length > 0) {
@@ -372,6 +372,49 @@ export async function restoreBackup(
   });
 }
 
+/**
+ * Stable id of an imported folder, derived from its full path. It survives renaming the Board in
+ * Asterfold, so importing a newer export of the same browser fills the same Boards again.
+ */
+export function folderPathId(folderPath: readonly string[]): string {
+  let high = 0xdeadbeef;
+  let low = 0x41c6ce57;
+  const path = JSON.stringify(folderPath);
+  for (let index = 0; index < path.length; index += 1) {
+    const code = path.charCodeAt(index);
+    high = Math.imul(high ^ code, 2654435761);
+    low = Math.imul(low ^ code, 1597334677);
+  }
+  high = Math.imul(high ^ (high >>> 16), 2246822507) ^ Math.imul(low ^ (low >>> 13), 3266489909);
+  low = Math.imul(low ^ (low >>> 16), 2246822507) ^ Math.imul(high ^ (high >>> 13), 3266489909);
+  return `path:${(low >>> 0).toString(16).padStart(8, "0")}${(high >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+/** The Page that already holds most of these links, so a repeated import can add to it instead of piling up copies. */
+export function findImportedPage(records: readonly ImportRecord[], workspace: { pages: readonly Page[]; boards: readonly Board[]; bookmarks: readonly Bookmark[] }): string | null {
+  const urls = new Set<string>();
+  for (const record of records) {
+    try { urls.add(normalizeUrl(record.url).normalizedUrl); } catch { /* Invalid rows are reported by the import itself. */ }
+  }
+  if (urls.size === 0) return null;
+  const pageOfBoard = new Map(workspace.boards.map((board) => [board.id, board.pageId]));
+  const found = new Map<string, Set<string>>();
+  for (const bookmark of workspace.bookmarks) {
+    const pageId = pageOfBoard.get(bookmark.boardId);
+    if (!pageId || !urls.has(bookmark.normalizedUrl)) continue;
+    let matches = found.get(pageId);
+    if (!matches) { matches = new Set(); found.set(pageId, matches); }
+    matches.add(bookmark.normalizedUrl);
+  }
+  let best: string | null = null;
+  let bestCount = 0;
+  for (const page of workspace.pages) {
+    const count = found.get(page.id)?.size ?? 0;
+    if (count > bestCount) { best = page.id; bestCount = count; }
+  }
+  return bestCount * 2 >= urls.size ? best : null;
+}
+
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
@@ -425,7 +468,11 @@ export function toMarkdown(backup: AsterfoldBackup): string {
 }
 
 export function downloadText(filename: string, content: string, mimeType: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+  downloadBlob(filename, new Blob([content], { type: mimeType }));
+}
+
+export function downloadBlob(filename: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
@@ -619,23 +666,40 @@ export async function importRecords(
       title: string;
       source: "manual" | "chrome";
       folderSourceId: string | null;
+      parentTitle: string | null;
       records: typeof valid;
     }
 
     const folderGroups = new Map<string, FolderGroup>();
+    const addsToPage = destination.pageId !== undefined && !isChromeImport && duplicateStrategy === "skip";
+    const alreadyOnPage = new Set<string>();
+    if (addsToPage) {
+      // One keyed read per Board: a cursor over many keys is far slower on large Pages.
+      const pageBoards = await database.boards.where("pageId").equals(pageId).toArray();
+      for (const board of pageBoards) {
+        if (board.deletedAt !== null) continue;
+        for (const bookmark of await database.bookmarks.where("boardId").equals(board.id).toArray()) {
+          if (bookmark.deletedAt === null) alreadyOnPage.add(bookmark.normalizedUrl);
+        }
+      }
+    }
+    let skippedDuplicates = 0;
     for (const record of valid) {
+      // Links the Page already has stay where the user put them, even if that is another Board.
+      if (alreadyOnPage.has(record.normalizedUrl)) { skippedDuplicates += 1; continue; }
       const folderTitle = normalizeEntityTitle(record.folderPath.at(-1) ?? "", "Imported bookmarks");
       const isChromeFolder = record.source === "chrome" && record.folderSourceId !== undefined && record.folderSourceId !== null;
       const groupKey = isChromeFolder
         ? `chrome:${record.folderSourceId}`
-        : `folder:${record.folderPath.join("/") || folderTitle}`;
+        : folderPathId(record.folderPath);
       let group = folderGroups.get(groupKey);
       if (!group) {
         group = {
           groupKey,
           title: folderTitle,
           source: record.source ?? (isChromeImport ? "chrome" : "manual"),
-          folderSourceId: record.folderSourceId ?? null,
+          folderSourceId: record.folderSourceId ?? (isChromeFolder || record.source === "chrome" ? null : groupKey),
+          parentTitle: record.folderPath.at(-2) ?? null,
           records: [],
         };
         folderGroups.set(groupKey, group);
@@ -646,6 +710,15 @@ export async function importRecords(
     const existingBoards = (await database.boards.where("pageId").equals(pageId).toArray())
       .filter((board) => board.deletedAt === null)
       .sort((left, right) => compareRanks(left.position, right.position));
+
+    // "Docs" from two different folders would be two Boards nobody can tell apart.
+    const titleUses = new Map<string, number>();
+    for (const group of folderGroups.values()) titleUses.set(group.title, (titleUses.get(group.title) ?? 0) + 1);
+    for (const group of folderGroups.values()) {
+      if (group.source === "manual" && group.parentTitle && titleUses.get(group.title)! > 1) {
+        group.title = normalizeEntityTitle(`${group.parentTitle} / ${group.title}`.slice(0, MAX_TITLE_LENGTH), group.title);
+      }
+    }
 
     const boardByGroupKey = new Map<string, Board>();
     const missingGroups: FolderGroup[] = [];
@@ -666,7 +739,14 @@ export async function importRecords(
           }
         }
       } else {
-        matchedBoard = existingBoards.find((b) => b.title === group.title);
+        matchedBoard = existingBoards.find((b) => b.sourceId === group.folderSourceId)
+          ?? existingBoards.find((b) => !b.sourceId && b.title === group.title);
+        if (matchedBoard && !matchedBoard.sourceId) {
+          matchedBoard.sourceId = group.folderSourceId;
+          matchedBoard.updatedAt = nowIso();
+          matchedBoard.version += 1;
+          boardsToUpdate.push(matchedBoard);
+        }
       }
 
       if (matchedBoard) {
@@ -718,7 +798,6 @@ export async function importRecords(
     }
 
     let imported = 0;
-    let skippedDuplicates = 0;
     for (const group of folderGroups.values()) {
       const board = boardByGroupKey.get(group.groupKey);
       if (!board) throw new ImportError("Import destination Board could not be allocated");

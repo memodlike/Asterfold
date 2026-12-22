@@ -9,7 +9,7 @@ This directory contains deterministic publication assets for Asterfold.
 - `promo/small-promo-source.svg` — editable source: vector text and mark over one embedded capture of the workspace.
 - `promo/marquee-1400x560.png` — 1400×560 marquee.
 - `promo/marquee-source.svg` — editable source for the marquee, built the same way.
-- `screenshots/` — five 1280×800 store screenshots. Each one is a short caption above an unedited capture of the running production extension with neutral demonstration data: workspace, search, welcome screen, appearance settings, Privacy Mode.
+- `screenshots/` — five 1280×800 store screenshots. Each one is a short caption above an unedited capture of the running production extension with neutral demonstration data: workspace, import preview, three built-in styles side by side (slices of three captures of the same workspace), search, Privacy Mode.
 
 ## Brand and content rules
 

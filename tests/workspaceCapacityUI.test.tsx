@@ -14,8 +14,9 @@ vi.mock("../src/domain/importLimits", () => ({
   IMPORT_LIMITS: { fileBytes: 128 * 1024 * 1024, depth: 100, nodes: 250_000, pages: 2, boards: 3, bookmarks: 2 },
 }));
 vi.mock("../src/services/importWorker", () => ({
-  parseHtmlOffThread: () => Promise.resolve([{ title: "Imported", url: "https://new.example/", description: null, folderPath: [] }]),
-  parseBackupOffThread: async () => createBackup(),
+  parseImportOffThread: async (text: string) => /^\s*\{/u.test(text)
+    ? { kind: "backup", backup: await createBackup() }
+    : { kind: "records", records: [{ title: "Imported", url: "https://new.example/", description: null, folderPath: [] }] },
 }));
 
 const message = "Workspace limit reached. Empty Trash or permanently delete items before adding more pages, boards, or bookmarks.";
@@ -51,7 +52,7 @@ describe("localized workspace capacity feedback", () => {
 
   it("explains bulk paste capacity failures inline", async () => {
     const workspace = await getWorkspaceData();
-    render(<I18nProvider preference="en"><PasteLinksDialog workspace={workspace} boardId={workspace.boards[0]!.id} initialText="https://new.example/" privacy={false} onClose={vi.fn()} onCreated={vi.fn()} /></I18nProvider>);
+    render(<I18nProvider preference="en"><PasteLinksDialog workspace={workspace} boardId={workspace.boards[0]!.id} initialText="https://new.example/" privacy={false} onClose={vi.fn()} onExport={vi.fn()} onCreated={vi.fn()} /></I18nProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Add (1)" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
   });
@@ -60,7 +61,7 @@ describe("localized workspace capacity feedback", () => {
     const workspace = await getWorkspaceData();
     const onCompleted = vi.fn();
     const view = render(<I18nProvider preference="en"><OnboardingWizard workspace={workspace} onCompleted={onCompleted} /></I18nProvider>);
-    fireEvent.click(screen.getByRole("radio", { name: /Import bookmark HTML/u }));
+    fireEvent.click(screen.getByRole("radio", { name: /Bring my bookmarks/u }));
     const input = view.container.querySelector<HTMLInputElement>('input[type="file"][accept*="text/html"]')!;
     const file = new File(["content"], "bookmarks.html");
     Object.defineProperty(file, "text", { value: () => Promise.resolve("content") });
@@ -79,7 +80,7 @@ describe("localized workspace capacity feedback", () => {
     const view = render(<I18nProvider preference="en"><SettingsDialog open initialSection="data-privacy" workspace={workspace} onClose={vi.fn()} onUpdated={vi.fn()} onError={onError} onOpenTrash={vi.fn()} /></I18nProvider>);
     const input = view.container.querySelector<HTMLInputElement>('input[accept*=".json"]')!;
     const file = new File(["content"], `bookmarks.${extension}`);
-    Object.defineProperty(file, "text", { value: () => Promise.resolve("content") });
+    Object.defineProperty(file, "text", { value: () => Promise.resolve(extension === "json" ? "{}" : "content") });
     fireEvent.change(input, { target: { files: [file] } });
     fireEvent.click(await screen.findByRole("button", { name: extension === "html" ? "Create" : "Merge" }));
     await waitFor(() => expect(onError).toHaveBeenCalledWith(message));

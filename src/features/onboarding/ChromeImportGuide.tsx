@@ -5,6 +5,9 @@ import { isApplePlatform } from "../../browser/platform";
 import type { MessageKey } from "../../i18n";
 import "./importGuide.css";
 
+/** Every export the importer recognises; the content decides, the list only filters the file picker. */
+export const IMPORT_FILE_ACCEPT = "text/html,application/json,text/markdown,text/plain,.html,.htm,.json,.md,.txt";
+
 interface ChromeImportGuideProps {
   t: (key: MessageKey, params?: Record<string, string | number>) => string;
   onFile: (file: File) => void;
@@ -66,11 +69,11 @@ export function ChromeImportGuide({ t, onFile, busy = false, layout = "stack" }:
         </li>
       </ol>
       {openFailed ? <p className="import-guide__note" role="status">{t("guide.openFailed", { shortcut: managerShortcut })}</p> : null}
-      <p className="import-guide__note"><ShieldCheck size={14} aria-hidden="true" />{t("guide.note")}</p>
+      <p className="import-guide__note"><ShieldCheck size={14} aria-hidden="true" />{t("guide.note")} {t("guide.again")}</p>
       <input
         ref={inputRef}
         type="file"
-        accept=".html,.htm,text/html"
+        accept={IMPORT_FILE_ACCEPT}
         hidden
         data-testid="import-guide-file"
         onChange={(event) => {

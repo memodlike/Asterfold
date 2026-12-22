@@ -1,7 +1,7 @@
 import { Bookmark as BookmarkIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Board, Bookmark, WorkspaceData } from "../../domain/models";
-import { analyzePastedLinks, MAX_PASTE_TEXT_LENGTH } from "../../domain/pasteLinks";
+import { analyzePastedLinks, looksLikeExport, MAX_PASTE_TEXT_LENGTH } from "../../domain/pasteLinks";
 import { compareRanks } from "../../domain/ordering";
 import { createBookmarksBulk } from "../../db/repository";
 import { Button } from "../../components/Button";
@@ -17,9 +17,11 @@ interface PasteLinksDialogProps {
   privacy: boolean;
   onClose: () => void;
   onCreated: (bookmarks: Bookmark[], board: Board) => void;
+  /** Receives a pasted export with sections of its own, which belongs in the import preview. */
+  onExport: (text: string) => void;
 }
 
-export function PasteLinksDialog({ workspace, boardId: initialBoardId, initialText, privacy, onClose, onCreated }: PasteLinksDialogProps) {
+export function PasteLinksDialog({ workspace, boardId: initialBoardId, initialText, privacy, onClose, onCreated, onExport }: PasteLinksDialogProps) {
   const { t } = useI18n();
   const [text, setText] = useState(initialText);
   const [boardId, setBoardId] = useState(initialBoardId);
@@ -76,7 +78,12 @@ export function PasteLinksDialog({ workspace, boardId: initialBoardId, initialTe
       {privacy ? (
         <div className="search-state search-private"><span className="search-state__icon"><BookmarkIcon size={22} /></span><div><strong>{t("search.privateTitle")}</strong><span>{t("search.privateBody")}</span></div></div>
       ) : <div className="form-stack">
-        <label>{t("paste.text")}<textarea autoFocus maxLength={MAX_PASTE_TEXT_LENGTH} rows={9} value={text} disabled={saving} onChange={(event) => setText(event.target.value)} /></label>
+        <label>{t("paste.text")}<textarea autoFocus maxLength={MAX_PASTE_TEXT_LENGTH} rows={9} value={text} disabled={saving} onChange={(event) => setText(event.target.value)} onPaste={(event) => {
+          const pasted = event.clipboardData.getData("text/plain");
+          if (text.trim() || !looksLikeExport(pasted)) return;
+          event.preventDefault();
+          onExport(pasted);
+        }} /></label>
         <p aria-live="polite">{t("paste.counts", { new: analysis.items.length, duplicate: analysis.duplicate, invalid: analysis.invalid })}</p>
         <label>{t("paste.destination")}<SelectField value={boardId} options={options} label={t("paste.destination")} onChange={setBoardId} disabled={saving} /></label>
         {error ? <p className="inline-error" role="alert">{t(error)}</p> : null}

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Asterfold application code, product mark, wallpapers, themes, copy, and layout are original. The following direct packages are used under permissive licenses. Their full license texts remain available in each package distribution and upstream repository.
+Asterfold application code, product mark, themes, copy, and layout are original and licensed under [GPL-3.0](../../LICENSE). The built-in wallpapers are Pexels photos, credited in [WALLPAPER_CREDITS.md](../legal/WALLPAPER_CREDITS.md). The following direct packages are used under permissive licenses. Their full license texts remain available in each package distribution and upstream repository.
 
 ## Runtime dependencies
 

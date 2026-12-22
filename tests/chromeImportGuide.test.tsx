@@ -45,7 +45,7 @@ describe("Chrome import guide", () => {
     const { container } = render(<ChromeImportGuide t={t} onFile={onFile} layout="row" />);
     const guide = screen.getByRole("group", { name: "Move bookmarks from Chrome" });
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    expect(input).toHaveAttribute("accept", ".html,.htm,text/html");
+    for (const type of [".html", ".json", ".md", ".txt"]) expect(input.accept).toContain(type);
     const picker = vi.spyOn(input, "click");
     fireEvent.click(screen.getByRole("button", { name: "Choose file" }));
     expect(picker).toHaveBeenCalledTimes(1);

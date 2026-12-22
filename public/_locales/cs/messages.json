@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Každá nová karta se stane vizuální nástěnkou vašich záložek: rychlá volba, okamžité hledání, tapety. Bez účtu.",
+    "message": "Vaše záložky na skleněných nástěnkách v každé nové kartě: rychlá volba, hledání, tapety. Bez účtu a bez oprávnění.",
     "description": "Item summary, at most 132 characters."
   }
 }

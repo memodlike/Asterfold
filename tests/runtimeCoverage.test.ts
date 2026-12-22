@@ -31,7 +31,7 @@ import { createDefaultSettings } from "../src/db/defaults";
 import { themeStyle, isDarkTheme } from "../src/features/appearance/themeRuntime";
 import { useThemeRuntime } from "../src/features/appearance/useThemeRuntime";
 import { useWorkspace } from "../src/app/useWorkspace";
-import { parseHtmlOffThread } from "../src/services/importWorker";
+import { parseImportOffThread } from "../src/services/importWorker";
 import { NameDialog } from "../src/components/NameDialog";
 import { MoveDialog } from "../src/components/MoveDialog";
 import { Logo } from "../src/components/Logo";
@@ -220,14 +220,14 @@ describe("runtime lifecycle coverage", () => {
 
   it("uses the synchronous HTML fallback when workers are unavailable", async () => {
     Object.defineProperty(globalThis, "Worker", { configurable: true, value: undefined });
-    await expect(parseHtmlOffThread('<DL><DT><A HREF="https://example.com/">Example</A></DL>')).resolves.toEqual([
-      expect.objectContaining({ title: "Example", url: "https://example.com/" }),
-    ]);
+    await expect(parseImportOffThread('<DL><DT><A HREF="https://example.com/">Example</A></DL>')).resolves.toMatchObject({
+      kind: "records", records: [{ title: "Example", url: "https://example.com/" }],
+    });
   });
 
   it("resolves worker results and ignores unrelated messages", async () => {
     Object.defineProperty(globalThis, "Worker", { configurable: true, value: TestWorker });
-    const pending = parseHtmlOffThread("worker input");
+    const pending = parseImportOffThread("worker input");
     const worker = TestWorker.instances[0]!;
     expect(worker.url).toBe("chrome-extension://test/import-worker.js");
     worker.emitMessage({ id: "other", ok: true, result: [] });
@@ -239,26 +239,26 @@ describe("runtime lifecycle coverage", () => {
   it("rejects worker validation, worker errors, aborts and timeouts", async () => {
     Object.defineProperty(globalThis, "Worker", { configurable: true, value: TestWorker });
 
-    const invalid = parseHtmlOffThread("invalid");
+    const invalid = parseImportOffThread("invalid");
     const invalidWorker = TestWorker.instances.at(-1)!;
     invalidWorker.emitMessage({ id: invalidWorker.posted!.id, ok: false, message: "invalid payload" });
     await expect(invalid).rejects.toThrow("invalid payload");
 
-    const failed = parseHtmlOffThread("failed");
+    const failed = parseImportOffThread("failed");
     TestWorker.instances.at(-1)!.emitError();
     await expect(failed).rejects.toThrow("Import worker failed");
 
     const controller = new AbortController();
     controller.abort();
-    await expect(parseHtmlOffThread("aborted", controller.signal)).rejects.toMatchObject({ name: "AbortError" });
+    await expect(parseImportOffThread("aborted", controller.signal)).rejects.toMatchObject({ name: "AbortError" });
 
     const liveController = new AbortController();
-    const cancelled = parseHtmlOffThread("cancelled", liveController.signal);
+    const cancelled = parseImportOffThread("cancelled", liveController.signal);
     liveController.abort();
     await expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
 
     vi.useFakeTimers();
-    const timedOut = parseHtmlOffThread("timeout");
+    const timedOut = parseImportOffThread("timeout");
     const timeoutRejection = expect(timedOut).rejects.toThrow("Import worker timed out");
     await vi.advanceTimersByTimeAsync(30_001);
     await timeoutRejection;

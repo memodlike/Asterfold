@@ -20,10 +20,10 @@ beforeEach(async () => {
   workspace = await repository.getWorkspaceData();
 });
 afterEach(async () => { vi.restoreAllMocks(); await db.delete(); });
-function mount(initialText = "", privacy = false, onCreated = vi.fn()) {
+function mount(initialText = "", privacy = false, onCreated = vi.fn(), onExport = vi.fn()) {
   function Host() {
     const [open, setOpen] = useState(true);
-    return <I18nProvider preference="en">{open ? <PasteLinksDialog workspace={workspace} boardId={boardId} initialText={initialText} privacy={privacy} onClose={() => setOpen(false)} onCreated={onCreated} /> : null}</I18nProvider>;
+    return <I18nProvider preference="en">{open ? <PasteLinksDialog workspace={workspace} boardId={boardId} initialText={initialText} privacy={privacy} onClose={() => setOpen(false)} onCreated={onCreated} onExport={onExport} /> : null}</I18nProvider>;
   }
   return render(<Host />);
 }
@@ -108,7 +108,7 @@ describe("Paste Links dialog", () => {
       const [dialogId, setDialogId] = useState(1);
       return <I18nProvider preference="en">
         <button onClick={() => setDialogId(2)}>Reopen paste</button>
-        {dialogId > 0 ? <PasteLinksDialog key={dialogId} workspace={workspace} boardId={boardId} initialText="https://github.com" privacy={false} onClose={() => setDialogId(0)} onCreated={vi.fn()} /> : null}
+        {dialogId > 0 ? <PasteLinksDialog key={dialogId} workspace={workspace} boardId={boardId} initialText="https://github.com" privacy={false} onClose={() => setDialogId(0)} onCreated={vi.fn()} onExport={vi.fn()} /> : null}
       </I18nProvider>;
     }
     render(<Host />);

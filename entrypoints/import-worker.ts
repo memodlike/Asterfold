@@ -1,12 +1,10 @@
-import { parseBackup, parseNetscapeHtml } from "../src/services/exportImport";
+import { parseImport } from "../src/services/linkImport";
 
 export default defineUnlistedScript(() => {
-  self.addEventListener("message", (event: MessageEvent<{ id: string; kind: "backup" | "html"; text: string }>) => {
+  self.addEventListener("message", (event: MessageEvent<{ id: string; text: string }>) => {
     const request = event.data;
     try {
-      self.postMessage(request.kind === "backup"
-        ? { id: request.id, ok: true, result: parseBackup(request.text) }
-        : { id: request.id, ok: true, result: parseNetscapeHtml(request.text) });
+      self.postMessage({ id: request.id, ok: true, result: parseImport(request.text) });
     } catch (error) {
       self.postMessage({
         id: request.id,

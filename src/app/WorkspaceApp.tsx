@@ -41,10 +41,13 @@ import { I18nProvider, translate, useI18n } from "../i18n";
 import { AppLauncher } from "./AppLauncher";
 import { useWorkspace } from "./useWorkspace";
 import { usePrivacyMode } from "./usePrivacyMode";
-import { analyzePastedLinks } from "../domain/pasteLinks";
+import { analyzePastedLinks, looksLikeExport } from "../domain/pasteLinks";
 import { PasteLinksDialog } from "../features/bookmarks/PasteLinksDialog";
 import { packBoards } from "../features/boards/layout";
 import { completeTour, readTourPending, TOUR_EVENT } from "../features/onboarding/tourState";
+import type { ImportRequest } from "../features/import/ImportDialog";
+import { DropOverlay } from "../features/import/DropOverlay";
+import { useFileDrop } from "../features/import/useFileDrop";
 
 const loadBookmarkEditor = async () => import("../features/bookmarks/BookmarkEditor").then((module) => ({ default: module.BookmarkEditor }));
 const loadSearchPalette = async () => import("../features/search/SearchPalette").then((module) => ({ default: module.SearchPalette }));
@@ -54,6 +57,7 @@ const BookmarkEditor = lazy(loadBookmarkEditor);
 const SearchPalette = lazy(loadSearchPalette);
 const SettingsDialog = lazy(loadSettingsDialog);
 const TrashDialog = lazy(loadTrashDialog);
+const ImportDialog = lazy(async () => import("../features/import/ImportDialog").then((module) => ({ default: module.ImportDialog })));
 const GuideTour = lazy(async () => import("../features/onboarding/GuideTour").then((module) => ({ default: module.GuideTour })));
 const ReviewNudge = lazy(async () => import("../features/review/ReviewNudge").then((module) => ({ default: module.ReviewNudge })));
 
@@ -89,6 +93,7 @@ function WorkspaceScreen({ workspace }: { workspace: WorkspaceData }) {
   const [openBoardIntent, setOpenBoardIntent] = useState<OpenBoardIntent | null>(null);
   const openBoardConfirmId = useId();
   const [pasteIntent, setPasteIntent] = useState<{ boardId: string; text: string } | null>(null);
+  const [importRequest, setImportRequest] = useState<ImportRequest | null>(null);
   const pointer = useRef<{ x: number; y: number; boardId: string | null } | null>(null);
   const [pendingReveal, setPendingReveal] = useState<{ bookmarkId: string; pageId: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -98,7 +103,7 @@ function WorkspaceScreen({ workspace }: { workspace: WorkspaceData }) {
   const performanceMode = useThemeRuntime(workspace.settings.theme);
   const privacyRef = useRef(privacy);
   useEffect(() => { privacyRef.current = privacy; }, [privacy]);
-  const blockingOverlayOpen = pasteIntent !== null || searchOpen || settingsOpen || trashOpen || nameIntent !== null || moveIntent !== null || editor !== null || openBoardIntent !== null;
+  const blockingOverlayOpen = pasteIntent !== null || importRequest !== null || searchOpen || settingsOpen || trashOpen || nameIntent !== null || moveIntent !== null || editor !== null || openBoardIntent !== null;
 
   useEffect(() => {
     const preload = (): void => { void Promise.allSettled([loadSearchPalette(), loadSettingsDialog(), loadTrashDialog(), loadBookmarkEditor()]); };
@@ -135,6 +140,8 @@ function WorkspaceScreen({ workspace }: { workspace: WorkspaceData }) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [blockingOverlayOpen]);
+
+  const dropping = useFileDrop(!blockingOverlayOpen, (file) => setImportRequest({ file }));
 
   const notifyError = (message: string): void => toasts.push({ message, tone: "error" });
   const notifySuccess = (message: string): void => toasts.push({ message, tone: "success" });
@@ -190,6 +197,11 @@ function WorkspaceScreen({ workspace }: { workspace: WorkspaceData }) {
         || document.querySelector("[role='dialog'], [role='menu'], [role='listbox'], .overlay-loading")) return;
       if (!event.clipboardData?.types.includes("text/plain")) return;
       const text = event.clipboardData.getData("text/plain");
+      if (looksLikeExport(text)) {
+        event.preventDefault();
+        setImportRequest({ text });
+        return;
+      }
       const analysis = analyzePastedLinks(text);
       if (analysis.urls.length === 0) return;
       const pageBoards = workspace.boards.filter((board) => board.pageId === activePageId);
@@ -471,6 +483,7 @@ function WorkspaceScreen({ workspace }: { workspace: WorkspaceData }) {
         initialText={pasteIntent.text}
         privacy={privacy}
         onCreated={pasteCreated}
+        onExport={(text) => { setPasteIntent(null); setImportRequest({ text }); }}
         onClose={() => {
           const boardId = pasteIntent.boardId;
           setPasteIntent(null);
@@ -527,6 +540,7 @@ function WorkspaceScreen({ workspace }: { workspace: WorkspaceData }) {
       ) : null}
       <Suspense fallback={<div className="overlay-loading" role="status" aria-label={t("loading.opening")} />}>
         {settingsOpen ? <SettingsDialog open initialSection={settingsSection} workspace={workspace} onClose={() => setSettingsOpen(false)} onUpdated={notifySuccess} onError={notifyError} onOpenTrash={() => { setSettingsOpen(false); setTrashOpen(true); }} /> : null}
+        {importRequest ? <ImportDialog request={importRequest} workspace={workspace} privacy={privacy} onClose={() => setImportRequest(null)} onUpdated={notifySuccess} onError={notifyError} /> : null}
         {trashOpen ? <TrashDialog open privacy={privacy} onClose={() => setTrashOpen(false)} onChanged={notifySuccess} onError={notifyError} /> : null}
       </Suspense>
       {tourPending && !blockingOverlayOpen && !privacy ? <Suspense fallback={null}><GuideTour onFinish={completeTour} onOpenImport={() => openSettings("data-privacy")} /></Suspense> : null}
@@ -535,6 +549,7 @@ function WorkspaceScreen({ workspace }: { workspace: WorkspaceData }) {
           <ReviewNudge allowed={!tourPending && !blockingOverlayOpen && !privacy && selectedIds.size === 0} bookmarkCount={workspace.bookmarks.length} />
         </Suspense>
       ) : null}
+      {dropping ? <DropOverlay title={t("import.drop")} hint={t("import.dropHint")} /> : null}
       {toasts.region}
     </div>
   );

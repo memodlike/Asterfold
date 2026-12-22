@@ -48,7 +48,8 @@ vi.mock("../src/db/repository", () => ({
   saveWallpaper: mocks.saveWallpaper,
   updateSettings: mocks.updateSettings,
 }));
-vi.mock("../src/services/exportImport", () => ({
+vi.mock("../src/services/exportImport", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   CURRENT_BACKUP_FORMAT_VERSION: 4,
   createBackup: mocks.createBackup,
   downloadText: mocks.downloadText,
@@ -59,8 +60,9 @@ vi.mock("../src/services/exportImport", () => ({
   toNetscapeHtml: mocks.toNetscapeHtml,
 }));
 vi.mock("../src/services/importWorker", () => ({
-  parseBackupOffThread: mocks.parseBackupOffThread,
-  parseHtmlOffThread: mocks.parseHtmlOffThread,
+  parseImportOffThread: async (text: string, signal?: AbortSignal) => /^\s*\{/u.test(text)
+    ? { kind: "backup", backup: await mocks.parseBackupOffThread(text, signal) as unknown }
+    : { kind: "records", records: await mocks.parseHtmlOffThread(text, signal) as unknown },
 }));
 
 import { SettingsDialog } from "../src/features/settings/SettingsDialog";
@@ -270,7 +272,7 @@ describe("SettingsDialog exports and file imports", () => {
   it("exports JSON, HTML and Markdown and reports export failures", async () => {
     const { handlers } = renderSettings({ initialSection: "data-privacy" });
     for (const name of ["JSON backup", "HTML bookmarks", "Markdown"] as const) {
-      fireEvent.click(screen.getByRole("button", { name: new RegExp(name) }));
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) }));
       await waitFor(() => expect(mocks.createBackup).toHaveBeenCalled());
     }
     expect(mocks.downloadText).toHaveBeenCalledWith(expect.stringMatching(/^asterfold-backup-v4-/), "backup-json", "application/json");
@@ -446,3 +448,4 @@ describe("SettingsDialog import, privacy and diagnostics", () => {
     await waitFor(() => expect(handlers.onError).toHaveBeenCalledWith("Unable to complete the action"));
   });
 });
+

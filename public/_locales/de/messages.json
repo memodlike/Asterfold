@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Jeder neue Tab wird zu visuellen Lesezeichen-Boards: Schnellwahl, Sofortsuche, Hintergründe. Ohne Konto, ohne Tracking.",
+    "message": "Lesezeichen auf Glas-Boards in jedem neuen Tab: Schnellwahl, Sofortsuche, Hintergründe. Ohne Konto, ohne Berechtigungen.",
     "description": "Item summary, at most 132 characters."
   }
 }

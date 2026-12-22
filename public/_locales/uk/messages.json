@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Нова вкладка з візуальними дошками закладок: експрес-панель, швидкий пошук, шпалери. Без акаунта й без стеження.",
+    "message": "Закладки на скляних дошках у новій вкладці: експрес-панель, швидкий пошук, шпалери. Без акаунта й без дозволів.",
     "description": "Item summary, at most 132 characters."
   }
 }

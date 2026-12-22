@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Her yeni sekme yer imlerinizin görsel panosuna dönüşür: hızlı erişim, anında arama, duvar kâğıtları. Hesap gerekmez.",
+    "message": "Yer imleriniz her yeni sekmede cam panolarda: hızlı erişim, anında arama, duvar kâğıtları. Hesap ve izin gerekmez.",
     "description": "Item summary, at most 132 characters."
   }
 }

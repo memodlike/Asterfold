@@ -1,7 +1,8 @@
 {
   "name": "asterfold",
-  "version": "3.9.5",
+  "version": "4.0.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "packageManager": "npm@10.9.8",
   "description": "A local-first visual bookmark workspace for Chrome New Tab.",
