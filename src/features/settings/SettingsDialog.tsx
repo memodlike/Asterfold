@@ -1,7 +1,5 @@
-import { WorkspaceLimitError } from "../../domain/errors";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { readSessionPrivacy, writeSessionPrivacy } from "../../browser/privacySession";
-import { IMPORT_LIMITS } from "../../domain/importLimits";
 import { WALLPAPER_FILE_ACCEPT } from "../../domain/wallpaperFormats";
 import { AlignCenter, AlignLeft, AlignRight, Brush, Check, CheckCircle2, Database, Download, FileJson, FileText, Gauge, Grid2X2, ImageIcon, Languages, Lightbulb, Moon, RotateCcw, Search, Sparkles, Sun, Trash2, TriangleAlert, Upload, Wind } from "lucide-react";
 import type { AppSettings, ThemeConfig, Wallpaper, WorkspaceData } from "../../domain/models";
@@ -12,23 +10,21 @@ import {
   createBackup,
   CURRENT_BACKUP_FORMAT_VERSION,
   downloadText,
-  importRecords,
-  restoreBackup,
   serializeBackup,
   toMarkdown,
   toNetscapeHtml,
-  type AsterfoldBackup,
-  type ImportRecord,
 } from "../../services/exportImport";
-import { parseBackupOffThread, parseHtmlOffThread } from "../../services/importWorker";
 import { Button } from "../../components/Button";
 import { LocaleFlag } from "../../components/LocaleFlag";
 import { Modal } from "../../components/Modal";
 import { SelectField, type SelectOption } from "../../components/SelectField";
 import { localeOptions, useI18n } from "../../i18n";
 import { onboardingText, resolveOnboardingLocale } from "../onboarding/onboardingMessages";
-import { ChromeImportGuide } from "../onboarding/ChromeImportGuide";
+import { ImportPreview } from "../import/ImportPreview";
+import { useImportFlow } from "../import/useImportFlow";
+import { ChromeImportGuide, IMPORT_FILE_ACCEPT } from "../onboarding/ChromeImportGuide";
 import { requestTour } from "../onboarding/tourState";
+import { TabPictureOption } from "../share/TabPictureOption";
 import { useSiteIconsEnabled, writeSiteIconsEnabled } from "../icons/siteIcons";
 import { publishThemePreview } from "../appearance/themePreview";
 import { ACCENT_SWATCHES, accentFromImageBlob } from "../appearance/accent";
@@ -77,15 +73,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const [themeDraft, setThemeDraft] = useState(settings.theme);
   const [invariants, setInvariants] = useState<string[]>([]);
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false);
-  const [importRecordsPreview, setImportRecordsPreview] = useState<ImportRecord[]>([]);
-  const [backupPreview, setBackupPreview] = useState<AsterfoldBackup | null>(null);
-  const [importSource, setImportSource] = useState("");
-  const [importBusy, setImportBusy] = useState(false);
-  const [importParsing, setImportParsing] = useState(false);
-  const [duplicateStrategy, setDuplicateStrategy] = useState<"skip" | "allow">("skip");
-  const [importPageTitle, setImportPageTitle] = useState(t("settings.importedBookmarks"));
   const importInputRef = useRef<HTMLInputElement>(null);
-  const importParseControllerRef = useRef<AbortController | null>(null);
   const wallpaperInputRef = useRef<HTMLInputElement>(null);
   const themeCommitRef = useRef<number | null>(null);
   const pendingThemeRef = useRef<ThemeConfig | null>(null);
@@ -122,10 +110,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
           ? "settings.performanceReasonConstrainedHardware"
           : "settings.performanceReasonHardwareAccelerated");
   const counts = useMemo(() => ({ pages: props.workspace.pages.length, boards: props.workspace.boards.length, bookmarks: props.workspace.bookmarks.length }), [props.workspace]);
-  const duplicateOptions = useMemo<ReadonlyArray<SelectOption>>(() => [
-    { value: "skip", label: t("settings.skip") },
-    { value: "allow", label: t("settings.allow") },
-  ], [t]);
   const retentionOptions = useMemo<ReadonlyArray<SelectOption>>(() => [
     { value: "7", label: t("settings.days", { count: 7 }) },
     { value: "30", label: t("settings.days", { count: 30 }) },
@@ -148,7 +132,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
       window.requestAnimationFrame?.(() => document.getElementById(`settings-tile-${target}`)?.scrollIntoView?.({ block: "center" }));
       attentionTimer = window.setTimeout(() => setAttention(null), 1600);
     }
-    setImportPageTitle(t("settings.importedBookmarks"));
     themeDirtyRef.current = false;
     pendingThemeRef.current = null;
     if (navigator.storage?.estimate) void navigator.storage.estimate().then(setStorage).catch(() => setStorage(undefined));
@@ -164,7 +147,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }, [settings.theme]);
   useEffect(() => () => {
     if (themeCommitRef.current !== null) window.clearTimeout(themeCommitRef.current);
-    importParseControllerRef.current?.abort();
   }, []);
 
   const patchSettings = async (patch: Partial<Omit<AppSettings, "id" | "schemaVersion">>, message = t("generic.save")): Promise<void> => {
@@ -207,9 +189,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
     }, 200);
   };
   const closeSettings = (): void => {
-    importParseControllerRef.current?.abort();
-    importParseControllerRef.current = null;
-    setImportParsing(false);
+    importFlow.cancel();
     if (themeCommitRef.current !== null) window.clearTimeout(themeCommitRef.current);
     themeCommitRef.current = null;
     const shouldCommitTheme = themeDirtyRef.current || pendingThemeRef.current !== null;
@@ -223,6 +203,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
       publishThemePreview(null);
     }
   };
+  const importFlow = useImportFlow({ workspace: props.workspace, onUpdated: props.onUpdated, onError: props.onError, onImported: () => closeSettings() });
   const exportAll = async (format: "json" | "html" | "markdown"): Promise<void> => {
     try {
       const backup = await createBackup();
@@ -233,62 +214,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     } catch {
       props.onError(t("error.exportFailed"));
     }
-  };
-  const readImportFile = async (file: File): Promise<void> => {
-    if (file.size > IMPORT_LIMITS.fileBytes) { props.onError(t("error.importTooLarge")); return; }
-    importParseControllerRef.current?.abort();
-    const controller = new AbortController();
-    importParseControllerRef.current = controller;
-    setImportParsing(true);
-    try {
-      const text = await file.text();
-      if (file.name.toLowerCase().endsWith(".json")) {
-        setBackupPreview(await parseBackupOffThread(text, controller.signal));
-        setImportRecordsPreview([]);
-      } else {
-        setImportRecordsPreview(await parseHtmlOffThread(text, controller.signal));
-        setBackupPreview(null);
-      }
-      setImportSource(file.name);
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) props.onError(t("error.importPreviewFailed"));
-    } finally {
-      if (importParseControllerRef.current === controller) {
-        importParseControllerRef.current = null;
-        setImportParsing(false);
-      }
-    }
-  };
-  const cancelImportParsing = (): void => {
-    importParseControllerRef.current?.abort();
-    importParseControllerRef.current = null;
-    setImportParsing(false);
-  };
-
-  const commitRecordImport = async (): Promise<void> => {
-    setImportBusy(true);
-    try {
-      const destination = { pageTitle: importPageTitle };
-      const summary = await importRecords(importRecordsPreview, destination, duplicateStrategy);
-      props.onUpdated(t("settings.imported", { count: summary.imported }));
-      setImportRecordsPreview([]);
-      setImportSource("");
-      closeSettings();
-    } catch (error) { props.onError(t(error instanceof WorkspaceLimitError ? "error.workspaceLimit" : "error.importFailed")); }
-    finally { setImportBusy(false); }
-  };
-  const commitBackupRestore = async (strategy: "merge" | "replace"): Promise<void> => {
-    if (!backupPreview) return;
-    if (strategy === "replace" && backupPreview.scope !== "full") { props.onError(t("error.restoreFailed")); return; }
-    if (strategy === "replace" && !window.confirm(t("settings.restoreConfirmation"))) return;
-    setImportBusy(true);
-    try {
-      await restoreBackup(backupPreview, strategy);
-      props.onUpdated(t("settings.backupRestored"));
-      setBackupPreview(null);
-      setImportSource("");
-    } catch (error) { props.onError(t(error instanceof WorkspaceLimitError ? "error.workspaceLimit" : "error.restoreFailed")); }
-    finally { setImportBusy(false); }
   };
   const saveUploadedWallpaper = async (file: File): Promise<void> => {
     try {
@@ -465,19 +390,17 @@ export function SettingsDialog(props: SettingsDialogProps) {
     },
     {
       id: "data", title: t("settings.dataPrivacy"), icon: <Database size={16} />, span: "wide",
-      keywords: [t("settings.exportJson"), t("settings.exportHtml"), t("settings.exportMarkdown"), t("settings.importFile"), t("guide.title"), "Chrome", t("settings.siteIcons"), t("settings.showTour"), t("settings.privacyPersist"), t("settings.retention"), t("settings.openTrash"), t("settings.rerunOnboarding")],
+      keywords: [t("settings.exportJson"), t("settings.exportHtml"), t("settings.exportMarkdown"), t("settings.importFile"), t("guide.title"), "Chrome", t("settings.siteIcons"), t("picture.title"), t("settings.showTour"), t("settings.privacyPersist"), t("settings.retention"), t("settings.openTrash"), t("settings.rerunOnboarding")],
       body: <>
         <div className="settings-actions">
           <button type="button" onClick={() => void exportAll("json")}><FileJson size={17} /><strong>{t("settings.exportJson")}</strong><span>{t("settings.backupVersion")}</span></button>
           <button type="button" onClick={() => void exportAll("html")}><Download size={17} /><strong>{t("settings.exportHtml")}</strong><span>{t("settings.exportHtmlHint")}</span></button>
           <button type="button" onClick={() => void exportAll("markdown")}><FileText size={17} /><strong>{t("settings.exportMarkdown")}</strong><span>.md</span></button>
-          <button type="button" disabled={importParsing} onClick={() => importInputRef.current?.click()}><Upload size={17} /><strong>{t("settings.importFile")}</strong><span>{t("settings.importFileHint")}</span></button>
+          <button type="button" disabled={importFlow.parsing} onClick={() => importInputRef.current?.click()}><Upload size={17} /><strong>{t("settings.importFile")}</strong><span>{t("settings.importFileHint")}</span></button>
         </div>
-        <ChromeImportGuide t={t} layout="row" busy={importParsing || importBusy} onFile={(file) => void readImportFile(file)} />
-        <input ref={importInputRef} hidden type="file" accept="application/json,text/html,.json,.html,.htm" onChange={(event) => { const file = event.target.files?.[0]; if (file) void readImportFile(file); event.currentTarget.value = ""; }} />
-        {importParsing ? <div className="import-preview" role="status"><p>{t("settings.importParsing")}</p><Button onClick={cancelImportParsing}>{t("generic.cancel")}</Button></div> : null}
-        {importRecordsPreview.length > 0 ? <div className="import-preview"><h3>{importSource}</h3><p>{t("settings.importPreview", { count: importRecordsPreview.length })}</p><div className="form-row"><label>{t("settings.defaultPage")}<input value={importPageTitle} maxLength={240} onChange={(event) => setImportPageTitle(event.target.value)} /></label><label>{t("settings.duplicates")}<SelectField value={duplicateStrategy} options={duplicateOptions} label={t("settings.duplicates")} onChange={(value) => setDuplicateStrategy(value as "skip" | "allow")} /></label></div><div className="button-row"><Button onClick={() => setImportRecordsPreview([])}>{t("generic.cancel")}</Button><Button variant="primary" disabled={importBusy} onClick={() => void commitRecordImport()}>{t("generic.create")}</Button></div></div> : null}
-        {backupPreview ? <div className="import-preview"><h3>{importSource}</h3><p>{t("settings.backupSummary", { version: backupPreview.exportVersion, pages: backupPreview.entities.pages.length, boards: backupPreview.entities.boards.length, bookmarks: backupPreview.entities.bookmarks.length })}</p><div className="button-row"><Button onClick={() => setBackupPreview(null)}>{t("generic.cancel")}</Button><Button disabled={importBusy} onClick={() => void commitBackupRestore("merge")}>{t("settings.merge")}</Button>{backupPreview.scope === "full" ? <Button variant="danger" disabled={importBusy} onClick={() => void commitBackupRestore("replace")}>{t("settings.replace")}</Button> : null}</div></div> : null}
+        <ChromeImportGuide t={t} layout="row" busy={importFlow.parsing || importFlow.busy} onFile={(file) => void importFlow.readFile(file)} />
+        <input ref={importInputRef} hidden type="file" accept={IMPORT_FILE_ACCEPT} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFlow.readFile(file); event.currentTarget.value = ""; }} />
+        <ImportPreview flow={importFlow} />
         <div className="settings-split">
           <SettingRow label={t("settings.privacyPersist")}><Switch label={t("settings.privacyPersist")} checked={settings.privacyPersist} onChange={(enabled) => void setPrivacyPersistence(enabled)} /></SettingRow>
           <SettingRow label={t("settings.retention")}><SelectField compact value={settings.trashRetentionDays === null ? "never" : String(settings.trashRetentionDays)} options={retentionOptions} label={t("settings.retention")} onChange={(value) => void patchSettings({ trashRetentionDays: value === "never" ? null : Number(value) as 7 | 30 | 90 })} /></SettingRow>
@@ -486,6 +409,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
           <div><strong>{t("settings.siteIcons")}</strong><p className="settings-note">{t("settings.siteIconsHint")}</p></div>
           <Switch label={t("settings.siteIcons")} checked={siteIcons} onChange={writeSiteIconsEnabled} />
         </div>
+        <TabPictureOption theme={themeDraft} onSaved={props.onUpdated} onError={props.onError} />
         <div className="button-row">
           <Button icon={<Trash2 size={15} />} onClick={props.onOpenTrash}>{t("settings.openTrash")}</Button>
           <Button icon={<Lightbulb size={15} />} onClick={showTips}>{t("settings.showTour")}</Button>

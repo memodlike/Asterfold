@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Ogni nuova scheda diventa una bacheca visiva dei tuoi segnalibri: speed dial, ricerca istantanea, sfondi. Senza account.",
+    "message": "I tuoi segnalibri su bacheche di vetro in ogni nuova scheda: speed dial, ricerca, sfondi. Senza account né autorizzazioni.",
     "description": "Item summary, at most 132 characters."
   }
 }

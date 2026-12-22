@@ -1,9 +1,8 @@
 import { browser } from "wxt/browser";
-import type { AsterfoldBackup } from "../domain/schemas";
 import { ImportError } from "../domain/errors";
-import { parseBackup, parseNetscapeHtml, type ImportRecord } from "./exportImport";
+import { parseImport, type ParsedImport } from "./linkImport";
 
-async function parseOffThread<T>(kind: "backup" | "html", text: string, fallback: () => T, signal?: AbortSignal): Promise<T> {
+async function parseOffThread<T>(text: string, fallback: () => T, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) throw new DOMException("Import cancelled", "AbortError");
   if (typeof Worker === "undefined" || !browser.runtime?.getURL) return fallback();
   const worker = new Worker(browser.runtime.getURL("/import-worker.js"));
@@ -34,12 +33,10 @@ async function parseOffThread<T>(kind: "backup" | "html", text: string, fallback
       if (event.data.ok && event.data.result) resolve(event.data.result);
       else reject(new ImportError(event.data.message ?? "Import validation failed"));
     });
-    worker.postMessage({ id, kind, text });
+    worker.postMessage({ id, text });
   });
 }
 
-export const parseBackupOffThread = (text: string, signal?: AbortSignal): Promise<AsterfoldBackup> =>
-  parseOffThread("backup", text, () => parseBackup(text), signal);
-
-export const parseHtmlOffThread = (text: string, signal?: AbortSignal): Promise<ImportRecord[]> =>
-  parseOffThread("html", text, () => parseNetscapeHtml(text), signal);
+/** Reads a dropped, chosen or pasted import without blocking the page; the format is recognised from the content. */
+export const parseImportOffThread = (text: string, signal?: AbortSignal): Promise<ParsedImport> =>
+  parseOffThread(text, () => parseImport(text), signal);

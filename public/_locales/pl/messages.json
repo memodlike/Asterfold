@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Każda nowa karta to wizualne tablice zakładek: szybkie wybieranie, natychmiastowe wyszukiwanie, tapety. Bez konta.",
+    "message": "Zakładki na szklanych tablicach w każdej nowej karcie: szybkie wybieranie, wyszukiwanie, tapety. Bez konta i bez uprawnień.",
     "description": "Item summary, at most 132 characters."
   }
 }

@@ -119,6 +119,8 @@ html[data-performance="software"] .settings-tile { box-shadow: var(--mat-shadow)
 .settings-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
 .settings-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 10px; border-top: 1px solid var(--mat-divider); }
 .settings-option > div { display: grid; min-width: 0; gap: 2px; }
+.settings-option .settings-picture__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; }
+.settings-picture__actions label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
 .settings-option strong { font-size: 13px; font-weight: 500; }
 .settings-split .setting-row { border-bottom: 0; }
 

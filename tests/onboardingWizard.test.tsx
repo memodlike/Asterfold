@@ -16,8 +16,9 @@ vi.mock("../src/features/onboarding/onboardingCommit", () => ({
   commitOnboardingPlan: mocks.commit,
 }));
 vi.mock("../src/services/importWorker", () => ({
-  parseHtmlOffThread: mocks.parseHtml,
-  parseBackupOffThread: mocks.parseBackup,
+  parseImportOffThread: async (text: string, signal?: AbortSignal) => /^\s*\{/u.test(text)
+    ? { kind: "backup", backup: await mocks.parseBackup(text, signal) as unknown }
+    : { kind: "records", records: await mocks.parseHtml(text, signal) as unknown },
 }));
 vi.mock("../src/features/appearance/themePreview", () => ({
   publishThemePreview: mocks.publishThemePreview,
@@ -119,9 +120,9 @@ describe("one-screen onboarding", () => {
     renderWizard();
     expect(screen.queryByRole("radio", { name: /Import from Chrome/u })).toBeNull();
     expect(screen.getByRole("radio", { name: /Start with Asterfold/u })).toBeVisible();
-    expect(screen.getByRole("radio", { name: /Import bookmark HTML/u })).toBeVisible();
+    expect(screen.getByRole("radio", { name: /Bring my bookmarks/u })).toBeVisible();
     expect(screen.queryByRole("group", { name: "Move bookmarks from Chrome" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: /Import bookmark HTML/u }));
+    fireEvent.click(screen.getByRole("radio", { name: /Bring my bookmarks/u }));
     const guide = screen.getByRole("group", { name: "Move bookmarks from Chrome" });
     expect(guide).toHaveTextContent("Export bookmarks");
     expect(guide).toHaveTextContent("No permission needed");
@@ -133,11 +134,9 @@ describe("one-screen onboarding", () => {
       { title: "B", url: "https://b.example", description: null, folderPath: ["Work"] },
     ]);
     const { container } = renderWizard();
-    const input = container.querySelector<HTMLInputElement>('input[type="file"][accept*="text/html"]')!;
-    const picker = vi.spyOn(input, "click");
-    fireEvent.click(screen.getByRole("radio", { name: /Import bookmark HTML/u }));
+    fireEvent.click(screen.getByRole("radio", { name: /Bring my bookmarks/u }));
     // Browser bookmarks show the three export steps first; the steps own the file button.
-    expect(picker).not.toHaveBeenCalled();
+    const input = container.querySelector<HTMLInputElement>('input[type="file"][accept*="text/html"]')!;
     expect(screen.getByRole("button", { name: "Choose file" })).toBeVisible();
     const file = new File(["<DL><p></DL>"], "bookmarks.html", { type: "text/html" });
     Object.defineProperty(file, "text", { configurable: true, value: vi.fn().mockResolvedValue("<DL><p></DL>") });

@@ -42,7 +42,9 @@ Page: Work
 | Search | Finds bookmarks by title or URL with `Ctrl/Cmd + K` |
 | Privacy Mode | Temporarily hides bookmark titles and URLs in New Tab and popup |
 | Trash | Restores accidentally deleted Pages, Boards, and Bookmarks |
-| Import and export | Supports Asterfold JSON backups, Netscape HTML, and optional Chrome bookmark import |
+| Import | Drop a file anywhere on the tab: browser bookmarks (HTML), Arc, Toby, OneTab, Markdown, plain links or an Asterfold backup |
+| Export | Asterfold JSON backup, browser HTML and Markdown |
+| Picture of your tab | Saves your Boards as a PNG with names hidden by default |
 | 17 interface languages | Full English, Russian, and Kazakh coverage with safe English fallback for rare strings |
 | Light and dark themes | Follows the system theme or uses a selected mode |
 | Wallpaper controls | Adjusts background, surface opacity, blur, dimming, and saturation |
@@ -100,22 +102,13 @@ Asterfold is designed around local storage and least-privilege extension access.
 - No browsing history permission is requested.
 - No remote executable code is loaded.
 - Backup files are created only after an explicit user action.
-- Chrome bookmark access is optional and requested only from the explicit import action.
+- Chrome bookmarks come from the file Chrome exports, so no bookmarks permission is needed.
 
-### Required permissions
+### Permissions
 
-| Permission | Purpose |
-|---|---|
-| `storage` | Stores only the transient cross-context Privacy Mode flag in `chrome.storage.session` |
-| `favicon` | Requests site icons from Chrome's local icon cache for user-saved bookmarks via `chrome.runtime.getURL("/_favicon/")` |
+None. The only thing Chrome lists for Asterfold is "Replace the page you see when opening a new tab", which every new-tab extension has. Nothing about bookmarks, history or websites.
 
-### Optional permission
-
-| Permission | Purpose |
-|---|---|
-| `bookmarks` | Imports or refreshes Chrome bookmarks after direct user action (revoked immediately) |
-
-Asterfold 3.8.0 operates with zero manifest permissions (`permissions: []`, `optional_permissions: []`, `host_permissions: []`). It performs zero active-tab queries, zero background polling alarms, zero context menus, zero host permissions, and zero tracking. Site icons need no permission: they come from the imported Chrome export file or load as plain images from the bookmarked site itself, with a local letter fallback and a switch in Settings. Privacy Mode intentionally replaces site icons with a neutral icon.
+Asterfold operates with zero manifest permissions (`permissions: []`, `optional_permissions: []`, `host_permissions: []`). It performs zero active-tab queries, zero background polling alarms, zero context menus, zero host permissions, and zero tracking. Site icons need no permission: they come from the imported Chrome export file or load as plain images from the bookmarked site itself, with a local letter fallback and a switch in Settings. Privacy Mode intentionally replaces site icons with a neutral icon.
 
 Detailed review material:
 
@@ -178,7 +171,7 @@ Contribution guidance is available in [docs/development/CONTRIBUTING.md](docs/de
 
 ## Release artifacts
 
-Asterfold 3.9.5 produces a reproducible, cryptographically verifiable release containing:
+Asterfold 4.0.0 produces a reproducible, cryptographically verifiable release containing:
 
 - `Asterfold-Chrome.zip` (runtime Chrome Web Store bundle)
 - `chrome-unpacked.zip` (unpacked developer distribution)
@@ -190,6 +183,8 @@ Asterfold 3.9.5 produces a reproducible, cryptographically verifiable release co
 The release pipeline verifies Manifest V3 structure, permission policy, CSP, forbidden files, remote-code patterns, Store asset dimensions, Windows packaging, CodeQL, accessibility, and real unpacked-extension behavior.
 
 ## Release highlights
+
+**Asterfold 4.0.0** brings bookmarks in from a file dropped anywhere on the tab (Chrome and other browsers, Arc, Toby, OneTab, Markdown), adds only new links when you drop a fresh export, offers six ready styles, saves a picture of your tab and is licensed under GPL-3.0. Still zero permissions.
 
 **Asterfold 3.9.5** stops the square tiles that could appear inside the boards on hover in Maximum quality and Balanced, most visibly with less transparent boards: the board glass is now painted from a full-quality pre-blurred copy of the wallpaper instead of a live blur.
 
@@ -239,6 +234,7 @@ The Chrome Web Store listing linked above shows the current public version and s
 
 ## Version history
 
+1. **v4.0.0 — Bring your bookmarks from anywhere.** One import for dropped files, chosen files and pasted lists, with format detection and re-import of new links only; six ready styles; picture of the tab; GPL-3.0.
 1. **v3.9.5 — No more hover tiles.** Over a wallpaper, Maximum quality and Balanced paint the board glass from a pre-blurred copy of the wallpaper, so hovering a board no longer leaves lighter square tiles inside it.
 1. **v3.9.4 — No more pointer trail.** The moving light under the pointer is gone; nothing on the boards repaints while the pointer moves, which is what left lighter rectangles behind it on Windows.
 1. **v3.9.3 — Pointer highlight trail fix.** The board highlight no longer gets its own GPU layer, so it leaves no lighter rectangles behind the pointer on Windows.
@@ -286,3 +282,7 @@ The Chrome Web Store listing linked above shows the current public version and s
 The newest published build is always listed first on the [GitHub Releases page](https://github.com/memodlike/Asterfold/releases).
 
 > Version 3.0.0 was an internal unreleased release candidate and was superseded by 3.0.1 before publication.
+
+## License
+
+Asterfold is free software under the [GNU General Public License v3.0](LICENSE). The built-in wallpapers are photos under the Pexels license, not GPL: see [wallpaper credits](docs/legal/WALLPAPER_CREDITS.md). Third-party packages keep their own licenses: see [third-party notices](docs/security/third-party-notices.md).

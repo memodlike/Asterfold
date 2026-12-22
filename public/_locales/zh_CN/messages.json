@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "把每个新标签页变成书签的可视化面板：快速拨号、即时搜索、壁纸。无需账号，不做追踪。",
+    "message": "在每个新标签页的玻璃面板上显示书签：快速拨号、即时搜索、壁纸。无需账号，无需任何权限。",
     "description": "Item summary, at most 132 characters."
   }
 }

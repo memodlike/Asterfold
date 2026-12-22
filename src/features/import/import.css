@@ -1,0 +1,11 @@
+/* One flat scrim and one solid card: no live blur, so dragging stays smooth in every tier. */
+.drop-overlay { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 24px; pointer-events: none; background: rgb(0 0 0 / .42); animation: af-fade var(--dur-quick) var(--ease-out) both; }
+.drop-overlay__card { display: grid; max-width: 420px; justify-items: center; gap: 6px; padding: 28px 34px; border: 2px dashed var(--color-accent); border-radius: var(--radius-2xl); color: var(--color-text); background: var(--color-surface-elevated); text-align: center; }
+.drop-overlay__card svg { margin-bottom: 6px; color: var(--color-accent); }
+.drop-overlay__card strong { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.drop-overlay__card span { color: var(--color-text-secondary); font-size: 13px; line-height: 1.45; }
+/* The dialog is already a card, so the shared preview drops its own frame inside it. */
+.import-dialog .import-preview { padding: 16px 18px 18px; border: 0; border-radius: 0; background: none; }
+.import-dialog .import-preview h3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-dialog .button-row { justify-content: flex-end; }
+@media (forced-colors: active) { .drop-overlay__card { border-color: CanvasText; background: Canvas; } }

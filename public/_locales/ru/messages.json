@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Новая вкладка с визуальными досками закладок: экспресс-панель, быстрый поиск, обои. Без аккаунта и без слежки.",
+    "message": "Закладки на стеклянных досках в новой вкладке: экспресс-панель, быстрый поиск, обои. Без аккаунта и без разрешений.",
     "description": "Item summary, at most 132 characters."
   }
 }

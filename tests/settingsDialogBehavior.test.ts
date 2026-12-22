@@ -44,7 +44,9 @@ vi.mock("../src/db/repository", () => ({
   saveWallpaper: mocks.saveWallpaper,
   updateSettings: mocks.updateSettings,
 }));
-vi.mock("../src/services/exportImport", () => ({
+vi.mock("../src/services/exportImport", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  findImportedPage: () => null,
   CURRENT_BACKUP_FORMAT_VERSION: 4,
   createBackup: mocks.createBackup,
   downloadText: mocks.downloadText,
@@ -55,8 +57,9 @@ vi.mock("../src/services/exportImport", () => ({
   toNetscapeHtml: mocks.toNetscapeHtml,
 }));
 vi.mock("../src/services/importWorker", () => ({
-  parseBackupOffThread: mocks.parseBackupOffThread,
-  parseHtmlOffThread: mocks.parseHtmlOffThread,
+  parseImportOffThread: async (text: string, signal?: AbortSignal) => /^\s*\{/u.test(text)
+    ? { kind: "backup", backup: await mocks.parseBackupOffThread(text, signal) as unknown }
+    : { kind: "records", records: await mocks.parseHtmlOffThread(text, signal) as unknown },
 }));
 vi.mock("../src/browser/privacySession", () => ({
   readSessionPrivacy: mocks.readSessionPrivacy,
@@ -235,7 +238,7 @@ describe("SettingsDialog behavior", () => {
     expect(await screen.findByText("Issues: 1")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /JSON backup/ }));
     fireEvent.click(screen.getByRole("button", { name: /HTML bookmarks/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Markdown/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Markdown/ }));
     await waitFor(() => expect(mocks.downloadText).toHaveBeenCalledTimes(3));
     expect(mocks.downloadText).toHaveBeenNthCalledWith(1, expect.stringMatching(/^asterfold-backup-v4-/), "{\"backup\":true}", "application/json");
     expect(mocks.downloadText).toHaveBeenNthCalledWith(2, "asterfold-bookmarks.html", "<DL></DL>", "text/html");

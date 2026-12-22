@@ -29,8 +29,9 @@ vi.mock("../src/db/repository", () => ({
   updateSettings: mocks.updateSettings,
 }));
 vi.mock("../src/services/importWorker", () => ({
-  parseBackupOffThread: mocks.parseBackupOffThread,
-  parseHtmlOffThread: mocks.parseHtmlOffThread,
+  parseImportOffThread: async (text: string, signal?: AbortSignal) => /^\s*\{/u.test(text)
+    ? { kind: "backup", backup: await mocks.parseBackupOffThread(text, signal) as unknown }
+    : { kind: "records", records: await mocks.parseHtmlOffThread(text, signal) as unknown },
 }));
 
 import { SettingsDialog } from "../src/features/settings/SettingsDialog";

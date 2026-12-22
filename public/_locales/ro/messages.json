@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Fiecare filă nouă devine un panou vizual cu marcajele tale: speed dial, căutare instant, imagini de fundal. Fără cont.",
+    "message": "Marcajele tale pe panouri de sticlă în fiecare filă nouă: speed dial, căutare, imagini de fundal. Fără cont, fără permisiuni.",
     "description": "Item summary, at most 132 characters."
   }
 }

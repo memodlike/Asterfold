@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Setiap tab baru jadi papan visual bookmark Anda: speed dial, pencarian instan, wallpaper. Tanpa akun, tanpa pelacakan.",
+    "message": "Bookmark Anda di papan kaca pada setiap tab baru: speed dial, pencarian instan, wallpaper. Tanpa akun, tanpa izin.",
     "description": "Item summary, at most 132 characters."
   }
 }

@@ -29,9 +29,11 @@ import { LocaleFlag } from "../../components/LocaleFlag";
 import { Modal } from "../../components/Modal";
 import { SelectField, type SelectOption } from "../../components/SelectField";
 import { localeOptions, translate } from "../../i18n";
-import { parseBackupOffThread, parseHtmlOffThread } from "../../services/importWorker";
+import { parseImportOffThread } from "../../services/importWorker";
 import { publishThemePreview } from "../appearance/themePreview";
-import { BUILTIN_WALLPAPERS } from "../appearance/themeRuntime";
+import { activeLook, LOOKS, type Look } from "../appearance/looks";
+import { DropOverlay } from "../import/DropOverlay";
+import { useFileDrop } from "../import/useFileDrop";
 import { ChromeImportGuide } from "./ChromeImportGuide";
 import { commitOnboardingPlan } from "./onboardingCommit";
 import { requestTour } from "./tourState";
@@ -87,7 +89,6 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmSkip, setConfirmSkip] = useState(false);
-  const htmlInputRef = useRef<HTMLInputElement>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const parseControllerRef = useRef<AbortController | null>(null);
   const finishGuardRef = useRef(false);
@@ -133,7 +134,7 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
     patchPlan({ locale, importPageTitle: translate(locale, "settings.importedBookmarks") });
   };
 
-  const parseFile = async (file: File, kind: "html" | "backup"): Promise<void> => {
+  const parseFile = async (file: File): Promise<void> => {
     if (file.size > IMPORT_LIMITS.fileBytes) {
       setError(t("status.error"));
       return;
@@ -144,24 +145,10 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
     setParsing(true);
     setError(null);
     try {
-      const text = await file.text();
-      if (kind === "html") {
-        const records = await parseHtmlOffThread(text, controller.signal);
-        patchPlan({
-          source: "html",
-          records,
-          backup: null,
-          preview: recordPreview("html", file.name, records, file.size),
-        });
-      } else {
-        const backup = await parseBackupOffThread(text, controller.signal);
-        patchPlan({
-          source: "backup",
-          records: [],
-          backup,
-          preview: backupPreview(file.name, backup, file.size),
-        });
-      }
+      const parsed = await parseImportOffThread(await file.text(), controller.signal);
+      patchPlan(parsed.kind === "backup"
+        ? { source: "backup", records: [], backup: parsed.backup, preview: backupPreview(file.name, parsed.backup, file.size) }
+        : { source: "html", records: parsed.records, backup: null, preview: recordPreview("html", file.name, parsed.records, file.size) });
     } catch (caught) {
       if (!(caught instanceof DOMException && caught.name === "AbortError")) setError(t("status.error"));
     } finally {
@@ -172,10 +159,10 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
     }
   };
 
-  const handleFile = (kind: "html" | "backup") => (event: ChangeEvent<HTMLInputElement>): void => {
+  const handleFile = (event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (file) void parseFile(file, kind);
+    if (file) void parseFile(file);
   };
 
   const setThemeMode = (mode: ThemeMode): void => {
@@ -186,14 +173,8 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
     patchPlan({ theme: validateTheme({ ...plan.theme, density }) });
   };
 
-  const setWallpaper = (wallpaperId: string | null): void => {
-    patchPlan({
-      theme: validateTheme({
-        ...plan.theme,
-        wallpaperId,
-        backgroundMode: wallpaperId ? "wallpaper" : "auto",
-      }),
-    });
+  const setLook = (look: Look): void => {
+    patchPlan({ theme: validateTheme({ ...plan.theme, ...look.patch }) });
   };
 
   // A backup opens the file picker in the same click (it needs the user gesture). Browser
@@ -204,6 +185,7 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
   };
   const tMain = (key: Parameters<typeof translate>[1], params?: Record<string, string | number>): string => translate(plan.locale, key, params);
 
+  const dropping = useFileDrop(!busy && !confirmSkip, (file) => void parseFile(file));
   const ready = canContinue("import", plan, parsing);
 
   const submit = (event: FormEvent): void => {
@@ -251,7 +233,8 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
     html: { title: t("import.html.title"), body: t("import.html.body"), icon: FileText },
     backup: { title: t("import.backup.title"), body: t("import.backup.body"), icon: FileJson },
   };
-  const wallpaperLabel = translate(plan.locale, "settings.backgroundWallpaper");
+  const looksLabel = translate(plan.locale, "settings.looks");
+  const selectedLook = activeLook(plan.theme);
   const themeLabel = translate(plan.locale, "settings.themeMode");
 
   const renderImportStatus = () => {
@@ -347,10 +330,9 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
               );
             })}
           </div>
-          {plan.source === "html" && !plan.preview && !parsing ? <ChromeImportGuide t={tMain} busy={busy} onFile={(file) => void parseFile(file, "html")} /> : null}
+          {plan.source === "html" && !plan.preview && !parsing ? <ChromeImportGuide t={tMain} busy={busy} onFile={(file) => void parseFile(file)} /> : null}
           {renderImportStatus()}
-          <input ref={htmlInputRef} type="file" accept=".html,.htm,text/html" hidden onChange={handleFile("html")} />
-          <input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={handleFile("backup")} />
+          <input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={handleFile} />
         </section>
 
         <section className="onboarding-tile" aria-labelledby="onboarding-appearance-title">
@@ -358,15 +340,15 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
           <div className="onboarding-preview" aria-hidden="true">
             {[0, 1, 2, 3].map((index) => <span key={index} className="onboarding-preview__board"><i /><i /><i /></span>)}
           </div>
-          <div className="onboarding-walls" role="radiogroup" aria-label={wallpaperLabel}>
-            <button type="button" role="radio" aria-checked={!plan.theme.wallpaperId} className={!plan.theme.wallpaperId ? "is-selected" : ""} onClick={() => setWallpaper(null)}>
-              <span className="onboarding-walls__thumb onboarding-walls__thumb--none" /><span>{translate(plan.locale, "settings.noWallpaper")}</span>
-            </button>
-            {BUILTIN_WALLPAPERS.map((wallpaper) => (
-              <button key={wallpaper.id} type="button" role="radio" aria-checked={plan.theme.wallpaperId === wallpaper.id} className={plan.theme.wallpaperId === wallpaper.id ? "is-selected" : ""} onClick={() => setWallpaper(wallpaper.id)}>
-                <span className="onboarding-walls__thumb" style={{ backgroundImage: wallpaper.compatibilityValue } as CSSProperties} /><span>{translate(plan.locale, wallpaper.labelKey)}</span>
-              </button>
-            ))}
+          <div className="onboarding-walls" role="radiogroup" aria-label={looksLabel}>
+            {LOOKS.map((look) => {
+              const selected = selectedLook === look.id;
+              return (
+                <button key={look.id} type="button" role="radio" aria-checked={selected} className={selected ? "is-selected" : ""} onClick={() => setLook(look)}>
+                  <span className={`onboarding-walls__thumb ${look.thumbnail ? "" : "onboarding-walls__thumb--none"}`} style={look.thumbnail ? { backgroundImage: look.thumbnail } as CSSProperties : undefined} /><span>{translate(plan.locale, look.labelKey)}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="onboarding-row">
             <span>{themeLabel}</span>
@@ -399,6 +381,7 @@ export function OnboardingWizard({ workspace, onCompleted }: OnboardingWizardPro
         <div className="onboarding-announcer" aria-live="polite" aria-atomic="true">{parsing ? t("import.parsing") : error ?? ""}</div>
       </form>
       {error ? <p className="onboarding-error" role="alert">{error}</p> : null}
+      {dropping ? <DropOverlay title={tMain("import.drop")} hint={tMain("import.dropHint")} /> : null}
     </Modal>
   );
 }

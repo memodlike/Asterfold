@@ -14,10 +14,10 @@
  * Set ASTERFOLD_CHROMIUM_PATH to a Chromium or Chrome for Testing binary: branded Google Chrome
  * ignores --load-extension. Site icons are loaded from the demo sites, so run it online.
  */
-/* global document, Image -- these run inside the captured pages */
+/* global document, Image, window, DataTransfer, DragEvent, File -- these run inside the captured pages */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -31,11 +31,11 @@ const rawDir = process.env.STORE_RAW_DIR ? resolve(process.env.STORE_RAW_DIR) : 
 const size = { width: 1280, height: 800 };
 
 const SCENES = [
-  { file: "01-workspace-1280x800.png", title: "Your bookmarks, one glance away", body: "Every new tab opens on Pages and Boards of the sites you use most." },
-  { file: "02-search-1280x800.png", title: "Find any link in a keystroke", body: "Press Ctrl+K and type a few letters. Open it in a tab, a window or right here." },
-  { file: "03-welcome-1280x800.png", title: "Move in within a minute", body: "Start with a ready workspace, or bring your Chrome bookmarks from the file Chrome exports." },
-  { file: "04-appearance-1280x800.png", title: "Make it yours", body: "Themes, wallpapers and frosted glass, with a lightweight mode for older laptops." },
-  { file: "05-privacy-1280x800.png", title: "Private by design", body: "No account, no tracking and no permissions. Privacy Mode hides titles from onlookers." },
+  { file: "01-workspace-1280x800.png", title: "Your bookmarks on glass, in every new tab", body: "Pages and Boards of the sites you use most. No account, no permissions." },
+  { file: "02-import-1280x800.png", title: "Drop a file, get your boards", body: "Bookmarks from Chrome, Arc, Toby, OneTab or Markdown. Later, only new links are added." },
+  { file: "03-styles-1280x800.png", title: "Six ready styles, one click", body: "Wallpaper, glass and accent colour change together. Or use your own photo." },
+  { file: "04-search-1280x800.png", title: "Find any link in a keystroke", body: "Press Ctrl+K (⌘K on Mac) and type a few letters." },
+  { file: "05-privacy-1280x800.png", title: "Private by design", body: "No permissions, no tracking, no cloud. Privacy Mode hides titles from onlookers." },
 ];
 
 function browserPath() {
@@ -50,6 +50,35 @@ async function extensionWorker(context) {
     ?? context.waitForEvent("serviceworker", { predicate: (worker) => worker.url().startsWith("chrome-extension://"), timeout: 20_000 });
 }
 
+/** Drops a file on the window, as a person dragging it from the desktop would. */
+async function dropFile(page, type, name, text) {
+  await page.evaluate(({ type, name, text }) => {
+    const data = new DataTransfer();
+    data.items.add(new File([text], name));
+    window.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+  }, { type, name, text });
+}
+
+async function setWallpaper(page, name) {
+  await page.locator(".launcher-trigger").click();
+  await page.getByRole("menuitem", { name: /settings/iu }).click();
+  await page.locator(".settings-modal").waitFor();
+  await page.locator(".settings-modal").getByRole("button", { name }).first().click();
+  await settle(page, 500);
+  await page.keyboard.press("Escape");
+  await page.locator(".settings-modal").waitFor({ state: "detached" });
+  await page.mouse.move(1270, 790);
+  await page.locator(".toast").first().waitFor({ state: "detached", timeout: 10_000 }).catch(() => undefined);
+  await settle(page, 700);
+}
+
+/** A small file in the format browsers export, with folders that become Boards. */
+function browserExport() {
+  const folders = { Research: 14, Recipes: 9, "Home office": 11, Music: 8, Travel: 12 };
+  const lists = Object.entries(folders).map(([folder, count]) => `<DT><H3>${folder}</H3><DL><p>${Array.from({ length: count }, (_, index) => `<DT><A HREF="https://example.com/${encodeURIComponent(folder)}/${index}">${folder} ${index + 1}</A>`).join("")}</DL><p>`);
+  return `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p>${lists.join("")}</DL><p>`;
+}
+
 async function settle(page, ms = 600) {
   await page.evaluate(() => document.fonts?.ready);
   await page.waitForTimeout(ms);
@@ -58,27 +87,43 @@ async function settle(page, ms = 600) {
 async function compose(context, raw, scene) {
   const page = await context.newPage();
   await page.setViewportSize(size);
-  const shot = `data:image/png;base64,${raw.toString("base64")}`;
+  // Several captures of the same screen are shown side by side as slanted slices.
+  const shots = [raw].flat().map((buffer) => `data:image/png;base64,${buffer.toString("base64")}`);
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;width:1280px;height:800px;overflow:hidden}
     body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;color:#f4f5fb;
-      background:radial-gradient(120% 90% at 18% 0%,#2a2f6b 0%,#141733 46%,#0b0d1f 100%);}
+      background:#0b0d1f}
+    .glow{position:absolute;inset:-90px;width:1460px;height:980px;object-fit:cover;filter:blur(60px) saturate(1.25) brightness(.85)}
+    .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgb(8 9 20 / .62),rgb(8 9 20 / .18) 60%)}
     header{position:absolute;left:96px;right:96px;top:34px}
     h1{margin:0;font-size:36px;line-height:1.15;font-weight:700;letter-spacing:-.02em}
-    p{margin:8px 0 0;font-size:17px;line-height:1.4;color:#b9bdda}
+    p{margin:8px 0 0;font-size:17px;line-height:1.4;color:#dfe2f2}
     figure{position:absolute;left:96px;top:150px;margin:0;width:1088px;height:680px;border-radius:16px;overflow:hidden;
       box-shadow:0 30px 80px rgb(0 0 0 / .55),0 0 0 1px rgb(255 255 255 / .10)}
-    figure img{display:block;width:1088px;height:680px}
+    figure img{position:absolute;inset:0;display:block;width:1088px;height:680px}
   </style></head><body>
+    <img class="glow" alt=""><div class="shade"></div>
     <header><h1></h1><p></p></header>
-    <figure><img alt=""></figure>
+    <figure></figure>
   </body></html>`);
-  await page.evaluate(({ shot, title, body }) => {
+  await page.evaluate(({ shots, title, body }) => {
     document.querySelector("h1").textContent = title;
     document.querySelector("p").textContent = body;
-    document.querySelector("img").src = shot;
-  }, { shot, title: scene.title, body: scene.body });
-  await page.locator("img").evaluate((img) => img.decode());
+    document.querySelector(".glow").src = shots[0];
+    const step = 100 / shots.length;
+    const slant = shots.length > 1 ? 5 : 0;
+    shots.forEach((shot, index) => {
+      const image = document.createElement("img");
+      image.src = shot;
+      const left = index * step;
+      const right = index === shots.length - 1 ? 110 : left + step;
+      const start = index === 0 ? -10 : left;
+      image.style.clipPath = `polygon(${start + slant}% 0, ${right + slant}% 0, ${right - slant}% 100%, ${start - slant}% 100%)`;
+      if (shots.length === 1) image.style.clipPath = "none";
+      document.querySelector("figure").append(image);
+    });
+    return Promise.all([...document.images].map((image) => image.decode()));
+  }, { shots, title: scene.title, body: scene.body });
   const output = join(outDir, scene.file);
   await page.screenshot({ path: output });
   await page.close();
@@ -105,7 +150,7 @@ function marqueeSvg(capture) {
   <rect x="600.5" y="64.5" width="879" height="549" rx="18" fill="none" stroke="#ffffff" stroke-opacity=".12"/>
   <g transform="translate(88 150) scale(1.05)">${MARK}</g>
   <text x="86" y="300" fill="#f4f5fb" font-family="${FONT}" font-size="66" font-weight="700" letter-spacing="-1.5">Asterfold</text>
-  <text x="88" y="352" fill="#e4e6f6" font-family="${FONT}" font-size="27" font-weight="500">${escapeXml("Your bookmarks on every new tab")}</text>
+  <text x="88" y="352" fill="#e4e6f6" font-family="${FONT}" font-size="27" font-weight="500">${escapeXml("Your bookmarks on glass boards")}</text>
   <text x="88" y="396" fill="#b9bdda" font-family="${FONT}" font-size="19">${escapeXml("No account. No tracking. No permissions.")}</text>
 </svg>
 `;
@@ -190,13 +235,13 @@ async function main() {
 
     // Welcome screen, as a new user sees it, with the appearance a person would pick there.
     await page.locator(".onboarding-tile").first().waitFor();
-    await page.locator(".onboarding-walls").getByRole("radio", { name: /quiet aurora/iu }).click();
-    await page.getByRole("button", { name: /^dark$/iu }).click();
+    await page.locator(".onboarding-walls").getByRole("radio", { name: /dusk/iu }).click();
     await settle(page, 900);
-    await capture(page, SCENES[2].file);
+    if (rawDir) await writeFile(join(rawDir, "welcome.png"), await page.screenshot());
 
     // Move the demo workspace in through the backup option of the same screen.
-    await page.locator('input[type="file"][accept^=".json"]').setInputFiles(seed);
+    await page.locator(".onboarding-walls").getByRole("radio", { name: /quiet aurora/iu }).click();
+    await dropFile(page, "drop", "asterfold-backup.json", await readFile(seed, "utf8"));
     await page.locator(".onboarding-status.is-ready").waitFor();
     await page.locator(".onboarding-open").click();
     await page.locator(".onboarding-modal").waitFor({ state: "detached" });
@@ -211,25 +256,31 @@ async function main() {
     await settle(page, 2500);
     await capture(page, SCENES[0].file);
 
+    // Dropping a browser export on the tab: the preview over the workspace, then cancelled.
+    await dropFile(page, "drop", "bookmarks.html", browserExport());
+    await page.getByRole("dialog").getByRole("button", { name: /^(create|merge)$/iu }).waitFor();
+    await settle(page, 900);
+    await capture(page, SCENES[1].file);
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+
     // Search.
     await page.keyboard.press("Control+k");
     await page.getByRole("dialog").first().waitFor();
     await page.keyboard.type("go", { delay: 60 });
     await settle(page, 900);
-    await capture(page, SCENES[1].file);
+    await capture(page, SCENES[3].file);
     await page.keyboard.press("Escape");
     await settle(page, 400);
 
-    // Appearance settings.
-    await page.locator(".launcher-trigger").click();
-    await page.getByRole("menuitem", { name: /settings/iu }).click();
-    await page.locator(".settings-modal").waitFor();
-    const appearance = page.locator(".settings-tile").first();
-    if (await appearance.isVisible().catch(() => false)) await appearance.click();
-    await settle(page, 1200);
-    await capture(page, SCENES[3].file);
-    await page.keyboard.press("Escape");
-    await settle(page, 500);
+    // The same workspace in other built-in styles, switched in Settings.
+    const styles = [raws.get(SCENES[0].file)];
+    for (const name of [/blue mesh/iu, /dusk/iu]) {
+      await setWallpaper(page, name);
+      styles.push(await page.screenshot());
+    }
+    raws.set(SCENES[2].file, styles);
+    await setWallpaper(page, /quiet aurora/iu);
 
     // Privacy Mode from the Asterfold menu, then the workspace with titles hidden.
     await page.locator(".launcher-trigger").click();

@@ -154,6 +154,8 @@ kbd { min-width: 0; padding: 2px 6px; border: 1px solid var(--mat-edge); border-
 .import-preview h3, .import-preview p { margin: 0; }
 .import-preview h3 { font-size: 13px; }
 .import-preview p { color: var(--color-text-secondary); font-size: 12px; }
+.import-preview__target { display: grid; gap: 6px; color: var(--color-text-secondary); font-size: 12px; font-weight: 500; }
+.import-preview__target .select-field { width: 100%; }
 .form-row { display: flex; gap: 10px; }
 .form-row label, .form-stack label { display: grid; flex: 1; align-content: start; gap: 6px; min-width: 0; color: var(--color-text-secondary); font-size: 12px; font-weight: 500; }
 .form-row input, .form-row select, .form-stack input, .form-stack select, .form-stack textarea { width: 100%; }

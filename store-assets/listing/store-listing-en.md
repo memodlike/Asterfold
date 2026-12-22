@@ -6,49 +6,59 @@ Asterfold — Bookmarks New Tab & Visual Speed Dial
 
 ## Short description
 
-Turn every new tab into visual boards of your bookmarks: speed dial, instant search, wallpapers. No account, no tracking.
+Your bookmarks on glass boards in every new tab: speed dial, instant search, wallpapers. No account, no permissions.
 
-Character count: 121 including spaces. The same text ships in `public/_locales/en/messages.json`.
+Character count: 116 including spaces. The same text ships in `public/_locales/en/messages.json`.
 
 ## Detailed description
 
 Paste the text below into the Dashboard as is. The Chrome Web Store shows plain text only: no Markdown, so the bullets are the "•" character and the headings are plain lines.
 
 ```text
-Asterfold turns every new tab into a calm visual board of the sites you open most, so the right link is always one click away.
+Asterfold puts the bookmarks you already have on calm glass boards in every new tab. The right link is one click away, with no account and no permissions.
 
-Stop digging through the bookmarks bar and 40 open tabs. Put work, study and personal links on their own Pages, group them into Boards, and open what you need the moment a new tab appears.
+Stop digging through the bookmarks bar and 40 open tabs. Keep work, study and personal links on their own Pages, group them into Boards, and open what you need the moment a new tab appears.
 
-WHAT YOU GET
-• Visual speed dial: your bookmarks as tiles with site icons, grouped into Boards
+BRING WHAT YOU ALREADY HAVE
+• Drop a file anywhere on the tab: bookmarks from Chrome or another browser, Arc, Toby, OneTab, Markdown or a plain list of links
+• Folders become Boards and names are kept
+• See what will be added before anything is saved
+• Drop a fresh file later: only new links are added
+
+EVERY DAY
+• Visual speed dial with site icons, grouped into Boards
 • Pages for every context: work, study, side projects, home
 • Instant search: press Ctrl+K (⌘K on Mac) and type a few letters
-• Open a whole Board at once, in tabs or a new window
+• Open a whole Board at once, in tabs or in a new window
 • Drag and drop, or move everything with the keyboard
 • Paste a link onto the page to save it in a second
 • Trash with undo, so nothing disappears by accident
-• Light, dark and system themes, built-in wallpapers or your own photo, frosted glass boards
-• Smooth on any computer: a lightweight mode keeps weaker laptops fast
+
+MAKE IT YOURS
+• Six ready styles: wallpaper, glass and accent colour in one click
+• Your own photo as the background, light, dark and system themes
+• Save a picture of your tab to show your setup; names are hidden by default
+• Smooth on older laptops thanks to a lightweight mode
 • 17 interface languages
 
-MOVE IN IN A MINUTE
-1. Install Asterfold and open a new tab. The welcome screen opens on its own.
-2. Start with a ready-made workspace, or bring your Chrome bookmarks: Chrome exports them to a file and Asterfold reads that file. A three-step guide is built in.
-3. When Chrome asks whether to keep the new New Tab page, choose "Keep it".
-
 PRIVATE BY DESIGN
-• No account, no sign-up, no cloud
-• No analytics, no ads, no tracking
-• Asterfold asks for no permissions: it cannot read the pages you visit or your browsing history
+• No permissions: Asterfold cannot read the pages you visit or your browsing history. Chrome only mentions that it replaces the new tab page
+• No account, no cloud, no analytics, no ads
 • Everything stays in your Chrome profile; export a backup file whenever you like
-• Privacy Mode hides bookmark titles when someone is looking over your shoulder
+• Privacy Mode hides titles when someone is looking over your shoulder
+
+HOW TO START
+1. Install Asterfold and open a new tab. The welcome screen opens on its own.
+2. Drop your bookmarks file or start with a ready workspace. A three-step guide is built in.
+3. When Chrome asks whether to keep the new tab page, choose "Keep it".
 
 Site icons load straight from the sites you bookmarked and can be turned off in Settings.
 
-Free. Source code on GitHub. Questions and ideas: https://github.com/memodlike/Asterfold/issues
-Privacy policy: https://github.com/memodlike/Asterfold/blob/main/docs/security/privacy.md
+Free and open source (GPL-3.0): https://github.com/memodlike/Asterfold
+Questions and ideas: https://github.com/memodlike/Asterfold/issues
+Privacy policy: https://memodlike.github.io/Asterfold/store/privacy.html
 
-What's new in 3.9.2: the welcome screen opens right after installation, the name and summary appear in your language, and, after a week of use, an easy-to-dismiss invitation to rate Asterfold, at most once per release.
+New in 4.0: import from Arc, Toby, OneTab and Markdown by dropping a file anywhere, re-import of new links only, six ready styles and a picture of your tab.
 ```
 
 ## Permission summary

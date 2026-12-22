@@ -1,6 +1,6 @@
-# Chrome Web Store submission values — Asterfold 3.9.5
+# Chrome Web Store submission values — Asterfold 4.0.0
 
-Current version: 3.9.5
+Current version: 4.0.0
 Copy these values into the owner Dashboard only after checking them against the final release ZIP.
 
 ## Core values
@@ -9,7 +9,7 @@ Copy these values into the owner Dashboard only after checking them against the 
 | --- | --- | --- |
 | Name | Asterfold — Bookmarks New Tab & Visual Speed Dial | Asterfold — закладки на новой вкладке и визуальный Speed Dial |
 | Single purpose | Asterfold replaces Chrome New Tab with a local-first visual bookmark workspace for organizing, searching, and opening user-saved bookmarks in Pages and Boards. | Asterfold заменяет новую вкладку Chrome локальным визуальным пространством закладок для организации, поиска и открытия сохранённых закладок со Страницами и Блоками. |
-| Short description | Turn every new tab into visual boards of your bookmarks: speed dial, instant search, wallpapers. No account, no tracking. | Новая вкладка с визуальными досками закладок: экспресс-панель, быстрый поиск, обои. Без аккаунта и без слежки. |
+| Short description | Your bookmarks on glass boards in every new tab: speed dial, instant search, wallpapers. No account, no permissions. | Закладки на стеклянных досках в новой вкладке: экспресс-панель, быстрый поиск, обои. Без аккаунта и без разрешений. |
 | Category | Workflow & Planning | Workflow & Planning |
 | Localized name and summary | Shipped in the package: `public/_locales/<locale>/messages.json` (16 locales). The Store reads them from the manifest; do not retype them per language. | |
 | Language | English | Русский |

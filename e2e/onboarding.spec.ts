@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -272,6 +273,56 @@ test("a fresh install opens the welcome screen in its own tab with a localized n
     expect(manifest.name).toMatch(/^Asterfold/u);
     expect(manifest.description ?? "").not.toContain("__MSG_");
     expect((manifest.description ?? "").length).toBeLessThanOrEqual(132);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a file dropped on the workspace is previewed, imported once and drawn into a picture without permissions", async () => {
+  const context = await chromium.launchPersistentContext(join(tmpdir(), `asterfold-drop-${Date.now()}`), {
+    executablePath: browserPath(),
+    headless: false,
+    acceptDownloads: true,
+    args: ["--headless=new", "--no-sandbox", "--disable-crash-reporter", "--lang=en-US", "--disable-features=DisableLoadExtensionCommandLineSwitch", `--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+  });
+  try {
+    const extensionId = new URL((await extensionWorker(context)).url()).hostname;
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`chrome-extension://${extensionId}/newtab.html`);
+    await page.locator(".onboarding-tile").first().waitFor();
+    const drop = (name: string, text: string) => page.evaluate(({ name, text }) => {
+      const data = new DataTransfer();
+      data.items.add(new File([text], name));
+      window.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
+    }, { name, text });
+    const list = "http://127.0.0.1:9/a | Alpha\nhttp://127.0.0.1:9/b | Beta\n\nhttp://127.0.0.1:9/c | Gamma";
+    await drop("onetab.txt", list);
+    await expect(page.locator(".onboarding-status.is-ready")).toBeVisible();
+    await page.locator(".onboarding-open").click();
+    await page.locator(".onboarding-modal").waitFor({ state: "detached" });
+    await expect(page.getByText("Gamma", { exact: true })).toBeVisible();
+    const tour = page.getByTestId("guide-tour");
+    if (await tour.waitFor({ timeout: 6_000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
+
+    // The same list with one more link: only that link is added, to the same Page.
+    await drop("onetab.txt", `${list}\nhttp://127.0.0.1:9/d | Delta`);
+    await page.getByRole("dialog").getByRole("button", { name: "Merge" }).click();
+    await expect(page.getByText("New: 1. Already there: 3")).toBeVisible();
+    await expect(page.getByText("Delta", { exact: true })).toBeVisible();
+    await expect(page.getByText("Alpha", { exact: true })).toHaveCount(1);
+
+    await page.locator(".launcher-trigger").click();
+    await page.getByRole("menuitem", { name: /settings/iu }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save picture" }).click()]);
+    expect(download.suggestedFilename()).toBe("asterfold-tab.png");
+    expect((await stat(await download.path())).size).toBeGreaterThan(50_000);
+
+    // Chrome's own page for the extension lists the new-tab override and nothing else.
+    const details = await context.newPage();
+    await details.goto(`chrome://extensions/?id=${extensionId}`);
+    await expect(details.locator("#permissions-list li:visible")).toHaveText(["Replace the page you see when opening a new tab"]);
+    await expect(details.locator("#no-site-access")).toBeVisible();
   } finally {
     await context.close();
   }

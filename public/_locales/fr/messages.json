@@ -8,7 +8,7 @@
     "description": "Short name; the brand is not translated."
   },
   "extDescription": {
-    "message": "Chaque nouvel onglet devient un tableau visuel de vos favoris : speed dial, recherche instantanée, fonds d’écran. Sans compte.",
+    "message": "Vos favoris sur des tableaux en verre à chaque nouvel onglet : speed dial, recherche, fonds d’écran. Sans compte ni autorisation.",
     "description": "Item summary, at most 132 characters."
   }
 }

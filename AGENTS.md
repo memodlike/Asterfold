@@ -7,6 +7,7 @@ You are operating inside **Asterfold**, a high-performance, local-first visual b
 - **Service Worker Ephemeral Lifecycle**: Background Service Workers in MV3 terminate when idle. Never rely on global in-memory variables for persistent state; persist critical state to `chrome.storage.local` or IndexedDB. Use `chrome.alarms` instead of long-running `setInterval`.
 - **Minimum Permissions Principle**:
   - Zero-permission policy: strictly empty `permissions: []`, `optional_permissions: []`.
+  - Never add `bookmarks`, not even as optional: after one grant Chrome keeps "Read and change your bookmarks" on the extension's details page for good, even after `permissions.remove()` (ADR-024).
   - Keep `host_permissions: []` empty. Never introduce broad URL match patterns (`<all_urls>`, `*://*/*`).
 - **Strict Content Security Policy**:
   - CSP must strictly enforce: `extension_pages: "script-src 'self'; object-src 'self'; base-uri 'self'"`.
